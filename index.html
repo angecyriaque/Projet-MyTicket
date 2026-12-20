@@ -19,7 +19,7 @@
     <!-- High-Performance Precompiled Stylesheet (0ms Main-Thread Compilation) -->
         <!-- Preload Critical CSS and JS for ultra-fast load -->
     <link rel="preload" href="assets/tailwind.css?v=3" as="style">
-    <link rel="preload" href="assets/app.js?v=22" as="script">
+    <link rel="preload" href="assets/app.js?v=23" as="script">
     <link rel="stylesheet" href="assets/tailwind.css?v=3">
     
     <!-- Lightweight UI Libraries with Defer (Non-blocking) -->
@@ -34,7 +34,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js" defer></script>
         <!-- Core Application Bundle (Fast Cached Asset) -->
-    <script src="assets/app.js?v=22" defer></script>
+    <script src="assets/app.js?v=23" defer></script>
 
 
 
@@ -1359,32 +1359,43 @@
                         </button>
                     </div>
 
-                    <!-- ACTION BUTTONS (BILLET IMAGE + WHATSAPP SHARE + MON VERSET JPEG) -->
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 max-w-[660px] mx-auto">
-                        <!-- Button 1: Download Ticket Image -->
-                        <button id="btn-download-ticket-jpg" disabled onclick="downloadTicketImage()" class="py-3 px-4 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:opacity-95 text-white font-black text-xs sm:text-sm transition-all duration-200 flex items-center justify-center gap-2 opacity-50 cursor-not-allowed shadow-md hover:shadow-lg cursor-pointer" title="Télécharger mon billet officiel en image">
+                    <!-- ACTION BUTTONS GRID (PASS SMARTPHONE + BILLET CARTE + WHATSAPP SHARE + MON VERSET) -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 max-w-[660px] mx-auto">
+                        <!-- Button 1: Download Smartphone Pass (Vertical 900x1400 - Ideal for iPhone & Android) -->
+                        <button id="btn-download-mobile-pass" disabled onclick="downloadMobilePassImage()" class="py-3 px-2.5 rounded-2xl bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 hover:opacity-95 text-white font-black text-xs transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-1.5 opacity-50 cursor-not-allowed shadow-md hover:shadow-lg cursor-pointer text-center" title="Enregistrer le pass optimisé smartphone dans vos Photos">
                             <div class="h-5 w-5 rounded-lg bg-white/20 text-white flex items-center justify-center shrink-0">
-                                <i data-lucide="download" class="h-3.5 w-3.5"></i>
+                                <i data-lucide="smartphone" class="h-3.5 w-3.5"></i>
                             </div>
-                            <span>Billet (Image)</span>
+                            <span>Pass Mobile</span>
                         </button>
 
-                        <!-- Button 2: WhatsApp Share -->
-                        <button id="btn-share-ticket-whatsapp" disabled onclick="shareTicketWhatsApp()" class="py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white font-black text-xs sm:text-sm transition-all duration-200 flex items-center justify-center gap-2 opacity-50 cursor-not-allowed shadow-md hover:shadow-lg cursor-pointer">
+                        <!-- Button 2: Download Ticket Image (Horizontal 1400x560 - Badge Format) -->
+                        <button id="btn-download-ticket-jpg" disabled onclick="downloadTicketImage()" class="py-3 px-2.5 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:opacity-95 text-white font-black text-xs transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-1.5 opacity-50 cursor-not-allowed shadow-md hover:shadow-lg cursor-pointer text-center" title="Télécharger le billet officiel carte en haute définition">
+                            <div class="h-5 w-5 rounded-lg bg-white/20 text-white flex items-center justify-center shrink-0">
+                                <i data-lucide="credit-card" class="h-3.5 w-3.5"></i>
+                            </div>
+                            <span>Billet Carte</span>
+                        </button>
+
+                        <!-- Button 3: WhatsApp Share -->
+                        <button id="btn-share-ticket-whatsapp" disabled onclick="shareTicketWhatsApp()" class="py-3 px-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white font-black text-xs transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-1.5 opacity-50 cursor-not-allowed shadow-md hover:shadow-lg cursor-pointer text-center" title="Partager mon pass sur WhatsApp">
                             <div class="h-5 w-5 rounded-lg bg-white/20 text-white flex items-center justify-center shrink-0">
                                 <i data-lucide="send" class="h-3.5 w-3.5"></i>
                             </div>
-                            <span>Partager (WhatsApp)</span>
+                            <span>WhatsApp</span>
                         </button>
 
-                        <!-- Button 3: Download Verse Card as JPG -->
-                        <button id="btn-download-verset" disabled onclick="downloadVersetImage()" class="py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-500 via-brand-orange to-pink-500 hover:opacity-95 text-white font-black text-xs sm:text-sm transition-all duration-200 flex items-center justify-center gap-2 opacity-50 cursor-not-allowed shadow-md hover:shadow-lg border border-amber-300/40 cursor-pointer">
+                        <!-- Button 4: Download Verse Card as JPG -->
+                        <button id="btn-download-verset" disabled onclick="downloadVersetImage()" class="py-3 px-2.5 rounded-2xl bg-gradient-to-r from-amber-500 via-brand-orange to-pink-500 hover:opacity-95 text-white font-black text-xs transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-1.5 opacity-50 cursor-not-allowed shadow-md hover:shadow-lg border border-amber-300/40 cursor-pointer text-center" title="Télécharger mon verset prophétique personnel">
                             <div class="h-5 w-5 rounded-lg bg-white/20 text-white flex items-center justify-center shrink-0">
                                 <i data-lucide="image" class="h-3.5 w-3.5"></i>
                             </div>
-                            <span>Mon Verset (JPEG)</span>
+                            <span>Mon Verset</span>
                         </button>
                     </div>
+                    <p class="text-[11px] text-slate-500 text-center pt-2 font-medium">
+                        💡 Compatible <strong>iPhone (Apple Photos)</strong>, Android & PC • 100% lisible par les scanners.
+                    </p>
                 </div>
             </div>
 
@@ -2919,6 +2930,55 @@
                 <button onclick="shareTicketWhatsApp()" type="button" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
                     <i data-lucide="share-2" class="h-3.5 w-3.5"></i>
                     <span>WhatsApp</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- MODAL: APERÇU ET ENREGISTREMENT IPHONE / SMARTPHONE            -->
+    <!-- ============================================================== -->
+    <div id="modal-iphone-ticket-preview" class="fixed inset-0 bg-black/92 backdrop-blur-md z-50 hidden flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-200">
+        <div class="bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 border-2 border-amber-500/40 rounded-3xl max-w-lg w-full p-4 sm:p-6 text-white space-y-4 shadow-2xl relative text-center">
+            <!-- Close button -->
+            <button onclick="closeIPhoneTicketPreviewModal()" type="button" class="absolute top-3.5 right-3.5 p-2 rounded-full bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer">
+                <i data-lucide="x" class="h-5 w-5"></i>
+            </button>
+
+            <!-- Header -->
+            <div class="space-y-1 pt-1 text-center">
+                <div class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-black uppercase tracking-wider font-mono">
+                    <i data-lucide="check-circle-2" class="h-3 w-3"></i> Pass Haute Définition Prêt
+                </div>
+                <h3 id="iphone-modal-title" class="font-display font-black text-lg sm:text-xl text-white">Mon Pass Smartphone</h3>
+                <p id="iphone-modal-subtitle" class="text-xs text-slate-400 font-medium">100% Lisible • Compatible iPhone & Android</p>
+            </div>
+
+            <!-- High-res Image Preview (with touch-callout enabled for native iOS long-press) -->
+            <div class="relative bg-slate-950 rounded-2xl p-2 border border-slate-800 flex items-center justify-center overflow-hidden">
+                <img id="iphone-preview-image" src="" alt="Billet Officiel" class="w-full max-h-[52vh] object-contain rounded-xl select-auto shadow-lg" style="-webkit-touch-callout: default; user-select: auto; pointer-events: auto;">
+            </div>
+
+            <!-- iPhone Instructions Banner -->
+            <div class="p-3 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-left text-xs space-y-1.5">
+                <div class="flex items-center gap-2 font-black text-amber-300 text-xs">
+                    <span class="text-sm">🍎</span> <span>Sur iPhone : Enregistrement dans Photos</span>
+                </div>
+                <div class="text-[11px] text-slate-300 leading-relaxed space-y-1">
+                    <p>1️⃣ Touchez le bouton vert <strong>« Enregistrer dans Photos »</strong> ci-dessous.</p>
+                    <p>2️⃣ Ou <strong>maintenez votre doigt appuyé</strong> sur l'image ci-dessus puis choisissez <strong>« Enregistrer dans Photos »</strong>.</p>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                <button id="btn-iphone-save-photos" onclick="triggerIPhoneShareOrSave()" type="button" class="py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white font-black text-xs transition flex items-center justify-center gap-2 shadow-lg cursor-pointer">
+                    <i data-lucide="share" class="h-4 w-4"></i>
+                    <span>Enregistrer dans Photos</span>
+                </button>
+                <button id="btn-iphone-open-fullscreen" onclick="openIPhoneImageFullscreen()" type="button" class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition flex items-center justify-center gap-2 border border-slate-700 cursor-pointer">
+                    <i data-lucide="external-link" class="h-4 w-4"></i>
+                    <span>Ouvrir Plein Écran</span>
                 </button>
             </div>
         </div>

@@ -2163,6 +2163,73 @@
         });
     }
 
+    // Helper ciblé pour isoler et contraster le gros montant en gras situé en haut des captures Wave/Mobile
+    async function extractTopBoldAmountBlob(file) {
+        return new Promise((resolve) => {
+            if (!file || !file.type || !file.type.startsWith('image/')) {
+                resolve(null);
+                return;
+            }
+            const img = new Image();
+            const objectUrl = URL.createObjectURL(file);
+            img.onload = () => {
+                try {
+                    URL.revokeObjectURL(objectUrl);
+                    const srcW = img.width;
+                    const srcH = img.height;
+                    // La zone du montant en haut en gras se situe entre 6% et 42% de la hauteur d'écran
+                    const cropY = Math.round(srcH * 0.06);
+                    const cropH = Math.max(100, Math.round(srcH * 0.36));
+                    const targetW = Math.min(1200, Math.max(600, srcW));
+                    const scale = targetW / srcW;
+                    const targetH = Math.round(cropH * scale);
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = targetW;
+                    canvas.height = targetH;
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) { resolve(null); return; }
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, targetW, targetH);
+                    ctx.drawImage(img, 0, cropY, srcW, cropH, 0, 0, targetW, targetH);
+
+                    // Calcul de la luminosité moyenne pour s'adapter automatiquement au mode clair et au mode sombre
+                    const imgData = ctx.getImageData(0, 0, targetW, targetH);
+                    const d = imgData.data;
+                    let lumSum = 0;
+                    const sampleCount = Math.floor(d.length / 16);
+                    for (let i = 0; i < d.length; i += 16) {
+                        lumSum += (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+                    }
+                    const avgLum = sampleCount > 0 ? (lumSum / sampleCount) : 255;
+                    const isDarkBg = avgLum < 128;
+
+                    // Binarisation haute netteté (texte foncé sur fond blanc pour Tesseract)
+                    for (let i = 0; i < d.length; i += 4) {
+                        const lum = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+                        const isText = isDarkBg ? (lum > 140) : (lum < 155);
+                        const v = isText ? 0 : 255;
+                        d[i] = v;
+                        d[i + 1] = v;
+                        d[i + 2] = v;
+                        d[i + 3] = 255;
+                    }
+                    ctx.putImageData(imgData, 0, 0);
+                    canvas.toBlob(blob => resolve(blob), 'image/png');
+                } catch (e) {
+                    console.warn("Notice extraction zone montant haut:", e);
+                    resolve(null);
+                }
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(objectUrl);
+                resolve(null);
+            };
+            img.src = objectUrl;
+        });
+    }
+
     // Guaranteed & Ultra-Fast Wave & Orange Receipt Detector
     async function handleProofFileUpload(event) {
         const file = event.target.files[0];
@@ -2192,6 +2259,8 @@
         const isPdf = file.type === 'application/pdf' || (file.name || '').toLowerCase().endsWith('.pdf');
         let extractedText = "";
         let orangeText = "";
+        let sparseText = "";
+        let topHeaderText = "";
 
         if (isPdf) {
             if (progressText) progressText.innerText = "Lecture et extraction du reçu PDF...";
@@ -2233,7 +2302,7 @@
                 }
             }
         } else {
-            // Lecture par Reconnaissance Optique OCR (Tesseract.js - Chargement à la demande)
+            // Lecture par Reconnaissance Optique OCR Adaptative (Tesseract.js - Chargement à la demande)
             try {
                 if (typeof window.Tesseract === 'undefined' && typeof loadExternalScript === 'function') {
                     if (progressText) progressText.innerText = "Chargement du moteur OCR intelligent...";
@@ -2250,30 +2319,75 @@
                                 }
                             }
                         });
+
+                        // Passe 1 : Lecture standard complète (structure des lignes & métadonnées FR/EN)
                         const ret = await worker.recognize(file);
                         const fullText = ret.data.text || "";
 
-                        // Détection ciblée de la couche de texte ORANGE (#FF7900)
-                        let orangeDetectedText = "";
-                        try {
-                            const orangeBlob = await extractOrangeCanvasBlob(file);
-                            if (orangeBlob) {
-                                if (progressText) progressText.innerText = "Lecture du montant en orange...";
-                                const orangeRet = await worker.recognize(orangeBlob);
-                                orangeDetectedText = orangeRet.data.text || "";
+                        // Vérifier si le montant en haut en gras ou l'ID de transaction a été sauté par la passe 1
+                        const hasRefInPass1 = /\b(?:[TI1l]\s*[_\-\.]\s*[0-9A-Za-z]{3,35}|(?:PP|MP|CI|OM)[0-9A-Za-z.]{6,35})\b/i.test(fullText);
+                        const pass1WaveAmt = typeof extractWaveAmount === 'function' ? extractWaveAmount(fullText) : { found: false };
+                        const needsSparsePass = !hasRefInPass1 || !pass1WaveAmt.found || pass1WaveAmt.source === 'global_10k_fallback';
+
+                        // Passe 2 (Adaptative PSM 11 - Sparse Text) : indispensable pour lire le gros montant en gras en haut des captures mobiles Wave (FR & EN)
+                        let sparseDetectedText = "";
+                        if (needsSparsePass) {
+                            try {
+                                if (progressText) progressText.innerText = "Lecture précise du montant en haut...";
+                                await worker.setParameters({ tessedit_pageseg_mode: '11' });
+                                const sparseRet = await worker.recognize(file);
+                                sparseDetectedText = sparseRet.data.text || "";
+                            } catch (errSparse) {
+                                console.warn("Notice passe OCR PSM 11:", errSparse);
                             }
-                        } catch (errOrange) {
-                            console.warn("Notice extraction couche orange:", errOrange);
+                        }
+
+                        // Passe 3 (Fallback ciblé) : si le gros montant en haut en gras reste introuvable (ex: mode sombre ou police très large), recadrer et binariser l'en-tête
+                        let topHeaderDetectedText = "";
+                        const pass2WaveAmt = sparseDetectedText && typeof extractWaveAmount === 'function'
+                            ? extractWaveAmount(sparseDetectedText)
+                            : { found: false };
+                        if (!pass1WaveAmt.found && !pass2WaveAmt.found) {
+                            try {
+                                const topBlob = await extractTopBoldAmountBlob(file);
+                                if (topBlob) {
+                                    if (progressText) progressText.innerText = "Analyse haute netteté de l'en-tête...";
+                                    await worker.setParameters({ tessedit_pageseg_mode: '11' });
+                                    const topRet = await worker.recognize(topBlob);
+                                    topHeaderDetectedText = topRet.data.text || "";
+                                }
+                            } catch (errTop) {
+                                console.warn("Notice passe OCR en-tête:", errTop);
+                            }
+                        }
+
+                        // Détection ciblée de la couche de texte ORANGE (#FF7900) pour Orange Money
+                        let orangeDetectedText = "";
+                        const isLikelyWave = /\b[TI1l]\s*[_\-\.]\s*[0-9A-Za-z]{3,35}\b/i.test(fullText + '\n' + sparseDetectedText);
+                        if (!isLikelyWave) {
+                            try {
+                                const orangeBlob = await extractOrangeCanvasBlob(file);
+                                if (orangeBlob) {
+                                    if (progressText) progressText.innerText = "Lecture du montant en orange...";
+                                    await worker.setParameters({ tessedit_pageseg_mode: '3' });
+                                    const orangeRet = await worker.recognize(orangeBlob);
+                                    orangeDetectedText = orangeRet.data.text || "";
+                                }
+                            } catch (errOrange) {
+                                console.warn("Notice extraction couche orange:", errOrange);
+                            }
                         }
 
                         await worker.terminate();
-                        return { fullText, orangeDetectedText };
+                        return { fullText, orangeDetectedText, sparseDetectedText, topHeaderDetectedText };
                     })();
 
-                    const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve({ fullText: "", orangeDetectedText: "" }), 25000));
+                    const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve({ fullText: "", orangeDetectedText: "", sparseDetectedText: "", topHeaderDetectedText: "" }), 38000));
                     const ocrRes = await Promise.race([ocrPromise, timeoutPromise]);
                     extractedText = ocrRes.fullText || "";
                     orangeText = ocrRes.orangeDetectedText || "";
+                    sparseText = ocrRes.sparseDetectedText || "";
+                    topHeaderText = ocrRes.topHeaderDetectedText || "";
                 }
             } catch (e) {
                 console.warn("OCR worker notice:", e);
@@ -2282,8 +2396,8 @@
 
         if (progressBox) progressBox.classList.add('hidden');
 
-        if (extractedText && extractedText.trim().length > 3) {
-            analyzeProofText(extractedText, orangeText);
+        if ((extractedText && extractedText.trim().length > 3) || (sparseText && sparseText.trim().length > 3)) {
+            analyzeProofText(extractedText || sparseText, orangeText, sparseText, topHeaderText);
             return;
         }
 
@@ -2383,9 +2497,7 @@
     function extractWaveMerchantLabel(rawText) {
         if (!rawText) return "Non détecté";
         const clean = rawText.replace(/\r/g, '');
-        const m = clean.match(/(?:Marchand|À|A|Vers|Destinataire|Paiement à|Paiement)\s*[:]?\s*([^\n\r,.;]{3,35})/i) ||
-                  clean.match(/Paiement\s+(?:à|a|marchand|vers)?\s*([^\n\r,.;]{3,35})/i) ||
-                  clean.match(/Marchand\s+([^\n\r,.;]{3,35})/i);
+        const m = clean.match(/\b(?:Marchand|Merchant|Destinataire|Recipient|Paiement\s+(?:marchand|[àa]|vers)|Payment\s+to|Paid\s+to|Paiement|Payment|Paid|Vers|To)\b\s*[:]?\s*([^\n\r,.;]{3,40})/i);
         if (m && m[1]) {
             return m[1].trim();
         }
@@ -2393,49 +2505,79 @@
     }
 
     /**
-     * RÈGLE UNIFIÉE WAVE : Valide les 2 formats officiels Wave :
-     * 1. Format Reçu de Transaction (document téléchargé) : "Montant 10.000F" ou sous "Marchand Pitchou maillots"
-     * 2. Format Capture Application Mobile (in-app) : "-10.000F" en gras au-dessus de "Paiement Pitchou maillots"
-     * Dans les 2 cas, le montant débité officiel doit correspondre à 10 000 FCFA (-10.000F / -10000).
+     * RÈGLE UNIFIÉE WAVE (FRANÇAIS & ANGLAIS) : Valide les 2 formats officiels Wave :
+     * 1. Format Capture Application Mobile (in-app, FR & EN) : gros montant en gras EN HAUT ("-10.000F") au-dessus de "Paiement Pitchou maillots" / "Paid Pitchou maillots" / "Payment Pitchou maillots"
+     * 2. Format Reçu de Transaction (document téléchargé, FR & EN) : "Montant 10.000F" / "Amount 10.000F" ou sous "Marchand / Merchant Pitchou maillots"
+     * Dans tous les cas, le montant débité officiel doit correspondre à 10 000 FCFA (-10.000F / -10000).
      */
     function extractWaveAmount(rawText) {
         if (!rawText) return { amount: 0, rawString: "", found: false, source: 'none' };
         const clean = rawText.replace(/\r/g, '');
 
-        function parseAmountFromLine(str) {
-            if (!str) return null;
-            // Rejeter formellement les lignes contenant un crédit explicite avec le signe '+'
-            if (/[+＋]/.test(str)) return null;
+        // Mots-clés de lignes de métadonnées à ignorer impérativement (Français + Anglais)
+        const METADATA_LABEL_REGEX = /\b(?:frais|fee|fees|solde|nouveau\s+solde|balance|new\s+balance|remaining\s+balance|heure|time|date|statut|status|transaction|partenariat|partnership|commission|charge|charges|share|partager|completed|effectu[eé]|acheteur|buyer|num[eé]ro|number|phone)\b/i;
+        const DATE_OR_STATUSBAR_REGEX = /(?:\b\d{1,2}:\d{2}\b|\b(?:jan|feb|f[eé]v|mar|apr|avr|may|mai|jun|juin|jul|juil|aug|ao[uû]|sep|oct|nov|dec|d[eé]c)[a-z]*\b|\b(?:am|pm|4g|4\.5g|5g|lte|wifi)\b|%)/i;
+        const CONNECTOR_ONLY_REGEX = /^(?:paiement|paiement\s+(?:marchand|[àa]|vers)|payment|payment\s+to|paid|paid\s+to|vers|[àa]|pour|to|for|marchand|merchant)$/i;
 
-            // Ignorer les lignes de métadonnées qui ne sont pas le montant de la transaction
-            const lower = str.toLowerCase();
-            if (lower.includes('frais') || lower.includes('solde') || lower.includes('heure') || lower.includes('date')) {
-                return null;
-            }
+        function parseAmountFromLine(str, options = {}) {
+            if (!str) return null;
+            const trimmed = str.trim();
+            if (!trimmed) return null;
+
+            // Rejeter formellement les lignes contenant un crédit explicite avec le signe '+'
+            if (/[+＋]/.test(trimmed)) return null;
+
+            // Ignorer les lignes de métadonnées (FR & EN) et les dates/heures/barre de statut
+            if (METADATA_LABEL_REGEX.test(trimmed)) return null;
+            if (DATE_OR_STATUSBAR_REGEX.test(trimmed)) return null;
 
             // Remplacement intelligent des confusions OCR : lettre O / o à la place du chiffre 0
-            let cleaned = str.replace(/(?:^|[–—−~_\-\s])1[oO0][\.\s,']?[oO0]{3}/g, (m) => m.replace(/[oO]/g, '0'));
+            let cleaned = trimmed.replace(/(?:^|[–—−~_\-\s])1[oO0][\.\s,']?[oO0]{3}/g, (m) => m.replace(/[oO]/g, '0'));
             cleaned = cleaned.replace(/([0-9])[oO]/g, '$10').replace(/[oO]([0-9])/g, '0$1');
 
             // Match amounts: -10.000F, 10.000F, -10 000F, 10 000F, -10000F, 10000F, -10 000 FCFA, etc.
-            const m = cleaned.match(/([–—−~_-]?\s*[0-9]{1,3}(?:[ .',][0-9]{3})+|[–—−~_-]?\s*[0-9]{4,7})\s*(?:FCFA|F CFA|CFA|F\b)?/i) ||
-                      cleaned.match(/^[–—−~_-]?\s*([0-9]{1,3}(?:[ .',][0-9]{3})+|[0-9]{4,7})$/);
+            const m = cleaned.match(/([–—−~_-]?\s*[0-9]{1,3}(?:[ .',][0-9]{3})+|[–—−~_-]?\s*[0-9]{4,7})\s*(FCFA|F\s*CFA|CFA|F\b)?/i);
             if (!m) return null;
 
             const raw = m[1].replace(/\s+/g, '');
+            const hasNegSign = /^[–—−~_-]/.test(raw);
+            const hasCurrency = Boolean(m[2]);
             const val = parseInt(raw.replace(/[–—−~_\- .',]/g, ''), 10);
             if (isNaN(val) || val < 1000) return null;
+
+            // Rejeter les années isolées (ex: 2025, 2026, 2027) si pas de signe '-' ni de devise 'F'/'FCFA'
+            if (!hasNegSign && !hasCurrency && val >= 2020 && val <= 2035) return null;
+            if (options.requireNegativeOrCurrency && !hasNegSign && !hasCurrency) return null;
 
             return {
                 amount: -val,
                 val: val,
+                hasNegSign: hasNegSign,
+                hasCurrency: hasCurrency,
                 rawString: m[0].trim(),
                 found: true
             };
         }
 
-        // STRATÉGIE 1 : Format 1 (Reçu officiel téléchargeable) -> Ligne "Montant [:] X"
-        const montantLineMatch = clean.match(/(?:^|\n)[ \t]*montant[ \t]*:?[ \t]*([–—−~_-]?\s*[0-9]{1,3}(?:[ .',][0-9]{3})+|[–—−~_-]?\s*[0-9]{4,7}\s*(?:FCFA|F CFA|CFA|F\b)?)/i);
+        // STRATÉGIE 1 (PRIORITÉ ABSOLUE POUR CAPTURES MOBILES FR & EN) :
+        // Gros montant en gras EN HAUT juste au-dessus de "Paiement Pitchou maillots" / "Paid Pitchou maillots"
+        const pitchouPos = clean.search(/p[i1l]tch[o0]u/i);
+        if (pitchouPos !== -1) {
+            const textBefore = clean.substring(Math.max(0, pitchouPos - 350), pitchouPos);
+            const linesBefore = textBefore.split('\n').map(l => l.trim()).filter(Boolean);
+            for (let i = linesBefore.length - 1; i >= 0; i--) {
+                const line = linesBefore[i];
+                if (CONNECTOR_ONLY_REGEX.test(line)) continue;
+                const res = parseAmountFromLine(line);
+                if (res) {
+                    res.source = 'v2_above_pitchou';
+                    return res;
+                }
+            }
+        }
+
+        // STRATÉGIE 2 : Format Reçu Officiel Téléchargé (FR & EN) -> Ligne "Montant [:] X" ou "Amount [:] X"
+        const montantLineMatch = clean.match(/(?:^|\n)[ \t]*(?:montant|amount)(?![ \t]*(?:re[cç]u|received))[ \t]*:?[ \t]*([–—−~_-]?\s*[0-9]{1,3}(?:[ .',][0-9]{3})+|[–—−~_-]?\s*[0-9]{4,7}\s*(?:FCFA|F\s*CFA|CFA|F\b)?)/i);
         if (montantLineMatch) {
             const res = parseAmountFromLine(montantLineMatch[1]);
             if (res) {
@@ -2444,29 +2586,14 @@
             }
         }
 
-        // STRATÉGIE 2 : Autour de la mention "Pitchou maillots" (Format 2 au-dessus ou Format 1 au-dessous)
-        const pitchouPos = clean.search(/p[i1l]tch[o0]u/i);
+        // STRATÉGIE 3 : Lignes immédiatement AU-DESSOUS de "Pitchou maillots" (Reçu PDF avant Statut/Status/Frais/Fee/Share)
         if (pitchouPos !== -1) {
-            // 2.A : Lignes AU-DESSUS de "Pitchou maillots" (Format 2 écran in-app : -10.000F en gras)
-            const textBefore = clean.substring(Math.max(0, pitchouPos - 300), pitchouPos);
-            const linesBefore = textBefore.split('\n').map(l => l.trim()).filter(Boolean);
-            for (let i = linesBefore.length - 1; i >= 0; i--) {
-                const line = linesBefore[i];
-                if (/^(?:paiement|paiement\s+(?:marchand|à|a|vers)|vers|à|a|pour)$/i.test(line)) continue;
-                const res = parseAmountFromLine(line);
-                if (res) {
-                    res.source = 'v2_above_pitchou';
-                    return res;
-                }
-            }
-
-            // 2.B : Lignes AU-DESSOUS de "Pitchou maillots" (Format 1 reçu PDF : Montant 10.000F sous Marchand)
             const textAfter = clean.substring(pitchouPos, Math.min(clean.length, pitchouPos + 300));
             const linesAfter = textAfter.split('\n').map(l => l.trim()).filter(Boolean);
             for (let i = 0; i < linesAfter.length; i++) {
                 const line = linesAfter[i];
                 if (/p[i1l]tch[o0]u/i.test(line)) continue;
-                if (/^(?:acheteur|details|détails|statut|frais)/i.test(line)) break;
+                if (/^(?:acheteur|buyer|details|d[eé]tails|statut|status|frais|fee|fees|solde|balance|new\s+balance|share|partager|date|heure|time|transaction|id)\b/i.test(line)) break;
                 const res = parseAmountFromLine(line);
                 if (res) {
                     res.source = 'v1_below_pitchou';
@@ -2475,14 +2602,14 @@
             }
         }
 
-        // STRATÉGIE 3 : Détection au-dessus d'une mention "Paiement"
-        const paymentPos = clean.search(/paiement\s*(?:marchand|à|a|vers)?[^\n\r]*/i);
+        // STRATÉGIE 4 : Détection au-dessus d'une mention "Paiement" / "Paid" / "Payment" (FR & EN)
+        const paymentPos = clean.search(/\b(?:paiement|payment|paid)\s*(?:marchand|merchant|[àa]|vers|to)?[^\n\r]*/i);
         if (paymentPos !== -1) {
-            const textBefore = clean.substring(Math.max(0, paymentPos - 250), paymentPos);
+            const textBefore = clean.substring(Math.max(0, paymentPos - 280), paymentPos);
             const linesBefore = textBefore.split('\n').map(l => l.trim()).filter(Boolean);
             for (let i = linesBefore.length - 1; i >= 0; i--) {
                 const line = linesBefore[i];
-                if (/^(?:paiement|paiement\s+(?:marchand|à|a|vers)|vers|à|a|pour)$/i.test(line)) continue;
+                if (CONNECTOR_ONLY_REGEX.test(line)) continue;
                 const res = parseAmountFromLine(line);
                 if (res) {
                     res.source = 'above_paiement';
@@ -2491,11 +2618,25 @@
             }
         }
 
-        // STRATÉGIE 4 : Recherche globale sécurisée du montant 10.000F / -10.000F dans le texte
+        // STRATÉGIE 5 : Recherche globale sécurisée (exclut la ligne ET la ligne précédente si métadonnée FR/EN comme "New balance\n10.000F" en mode PSM 11)
         const allLines = clean.split('\n').map(l => l.trim()).filter(Boolean);
-        for (const line of allLines) {
-            if (/^(?:frais|solde|nouveau solde|date|heure|id|acheteur|07|05|01)/i.test(line)) continue;
-            const res = parseAmountFromLine(line);
+        for (let i = 0; i < allLines.length; i++) {
+            const line = allLines[i];
+            const prevLine = i > 0 ? allLines[i - 1] : '';
+            if (METADATA_LABEL_REGEX.test(line) || METADATA_LABEL_REGEX.test(prevLine)) continue;
+            if (/^(?:id|acheteur|buyer|07|05|01|t_)/i.test(line)) continue;
+            const res = parseAmountFromLine(line, { requireNegativeOrCurrency: true });
+            if (res && res.hasNegSign) {
+                res.source = 'global_negative_fallback';
+                return res;
+            }
+        }
+        for (let i = 0; i < allLines.length; i++) {
+            const line = allLines[i];
+            const prevLine = i > 0 ? allLines[i - 1] : '';
+            if (METADATA_LABEL_REGEX.test(line) || METADATA_LABEL_REGEX.test(prevLine)) continue;
+            if (/^(?:id|acheteur|buyer|07|05|01|t_)/i.test(line)) continue;
+            const res = parseAmountFromLine(line, { requireNegativeOrCurrency: true });
             if (res && res.val === 10000) {
                 res.source = 'global_10k_fallback';
                 return res;
@@ -2522,24 +2663,25 @@
         if (!rawText) return "Non détecté";
         if (isOrangeMoneyBeneficiaryValid(rawText)) return "0777588706";
         const clean = rawText.replace(/\r/g, '');
-        const m = clean.match(/(?:au|vers|destinataire|bénéficiaire|beneficiaire|a|à|numero|numéro)\s*:?\s*([+0-9\s.-]{8,18})/i);
+        const m = clean.match(/\b(?:au|vers|destinataire|b[eé]n[eé]ficiaire|beneficiary|recipient|to|num[eé]ro|number|phone)\b\s*:?\s*([+0-9\s.-]{8,18})/i);
         if (m && m[1]) return m[1].trim();
         return "Non détecté";
     }
 
     /**
-     * Détection stricte Orange Money :
+     * Détection stricte Orange Money (FRANÇAIS & ANGLAIS) :
      * Le montant prélevé dans Orange Money doit être de -10000 pour être exact.
-     * 1. Priorité absolue : extraction de la mention "Montant prélevé" et de sa valeur négative (-10000).
-     * 2. Analyse de proximité : recherche de la valeur négative immédiatement après "Montant prélevé".
-     * 3. Fallbacks secondaires sur montants négatifs explicites, en excluant formellement "Frais" et "Nouveau solde".
+     * 1. Priorité absolue : extraction de "Montant prélevé" / "Amount debited" / "Deducted amount" et de sa valeur (-10000).
+     * 2. Analyse de proximité : recherche de la valeur immédiatement après ce libellé (sans déborder sur Frais/Fee ou Solde/Balance).
+     * 3. Fallbacks secondaires sur montants négatifs explicites (en excluant Frais/Fee, Solde/Balance et lignes précédées de ces libellés).
      */
     function extractOrangeMoneyAmount(fullText, orangeOcrText) {
         if (!fullText) return { amount: 0, rawString: "", isNegative: false, found: false, source: 'none' };
         const clean = fullText.replace(/\r/g, '');
+        const OM_EXCLUDE_REGEX = /\b(?:frais|fee|fees|solde|nouveau\s+solde|balance|new\s+balance|remaining\s+balance|commission|charge|charges|date|heure|time)\b/i;
 
-        // 1. Priorité absolue : "Montant prélevé" suivi du montant (doit être -10000 pour être exact)
-        const directPreleveRegex = /(?:montant\s*(?:prélevé|preleve|préleve|prélèvement|prelevement|débité|debite))\s*[:=]?\s*([–—-]?\s*[0-9]{1,3}(?:[ .',][0-9]{3})+|[–—-]?\s*[0-9]{4,7})\s*(?:FCFA|F CFA|CFA|F\b)?/i;
+        // 1. Priorité absolue : "Montant prélevé" / "Amount debited" / "Deducted amount" suivi du montant
+        const directPreleveRegex = /(?:montant\s*(?:pr[eé]lev[eé]|pr[eé]l[eè]vement|d[eé]bit[eé])|(?:amount|total)\s*(?:debited|deducted|paid|charged)|(?:debited|deducted)\s*amount)\s*[:=]?\s*([–—-]?\s*[0-9]{1,3}(?:[ .',][0-9]{3})+|[–—-]?\s*[0-9]{4,7})\s*(?:FCFA|F\s*CFA|CFA|F\b)?/i;
         const directMatch = clean.match(directPreleveRegex);
         if (directMatch) {
             const raw = directMatch[1].replace(/\s+/g, '');
@@ -2547,7 +2689,7 @@
             const val = parseInt(raw.replace(/[–—\- .',]/g, ''), 10);
             if (val >= 1000) {
                 return {
-                    amount: isNegative ? -val : -val,
+                    amount: -val,
                     rawString: directMatch[0].trim(),
                     isNegative: isNegative,
                     found: true,
@@ -2556,21 +2698,21 @@
             }
         }
 
-        // 2. Proximité : si "Montant prélevé" est séparé de son montant par un saut de ligne ou des espaces
-        const prelevePos = clean.search(/(?:montant\s*(?:prélevé|preleve|préleve)|(?:prélevé|preleve)\b)/i);
+        // 2. Proximité : si "Montant prélevé" / "Amount debited" est séparé de son montant par un saut de ligne ou des espaces
+        const prelevePos = clean.search(/(?:montant\s*(?:pr[eé]lev[eé]|d[eé]bit[eé])|(?:pr[eé]lev[eé]|d[eé]bit[eé]|debited|deducted)\b)/i);
         if (prelevePos !== -1) {
             const textAfter = clean.substring(prelevePos, Math.min(clean.length, prelevePos + 180));
-            // Ne pas déborder sur "Frais" ou "Nouveau solde"
-            const endIdx = textAfter.search(/(?:frais|solde)/i);
+            // Ne pas déborder sur "Frais/Fee" ou "Nouveau solde/New balance"
+            const endIdx = textAfter.search(/\b(?:frais|fee|fees|solde|balance)\b/i);
             const snippet = endIdx !== -1 ? textAfter.substring(0, endIdx) : textAfter;
-            const proxMatch = snippet.match(/([–—-]?\s*[0-9]{1,3}(?:[ .',][0-9]{3})+|[–—-]?\s*[0-9]{4,7})\s*(?:FCFA|F CFA|CFA|F\b)?/i);
+            const proxMatch = snippet.match(/([–—-]?\s*[0-9]{1,3}(?:[ .',][0-9]{3})+|[–—-]?\s*[0-9]{4,7})\s*(?:FCFA|F\s*CFA|CFA|F\b)?/i);
             if (proxMatch) {
                 const raw = proxMatch[1].replace(/\s+/g, '');
                 const isNegative = /^[–—-]/.test(raw);
                 const val = parseInt(raw.replace(/[–—\- .',]/g, ''), 10);
                 if (val >= 1000) {
                     return {
-                        amount: isNegative ? -val : -val,
+                        amount: -val,
                         rawString: proxMatch[0].trim(),
                         isNegative: isNegative,
                         found: true,
@@ -2580,12 +2722,13 @@
             }
         }
 
-        // 3. Montant négatif explicite sur une ligne (ex: -10 000 FCFA ou -10.000 F CFA)
+        // 3. Montant négatif explicite sur une ligne (ex: -10 000 FCFA ou -10.000 F CFA), en excluant Frais/Fee et Solde/Balance (ligne courante et précédente)
         const lines = fullText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-        for (const line of lines) {
-            const lower = line.toLowerCase();
-            if (lower.includes('frais') || lower.includes('solde') || lower.includes('commission')) continue;
-            const negMatch = line.match(/([–—-]\s*[0-9]{1,3}(?:[ .',][0-9]{3})+|[–—-]\s*[0-9]{4,7})\s*(?:FCFA|F CFA|CFA|F\b)?/i);
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            const prevLine = i > 0 ? lines[i - 1] : '';
+            if (OM_EXCLUDE_REGEX.test(line) || OM_EXCLUDE_REGEX.test(prevLine)) continue;
+            const negMatch = line.match(/([–—-]\s*[0-9]{1,3}(?:[ .',][0-9]{3})+|[–—-]\s*[0-9]{4,7})\s*(?:FCFA|F\s*CFA|CFA|F\b)?/i);
             if (negMatch) {
                 const raw = negMatch[1].replace(/\s+/g, '');
                 const val = parseInt(raw.replace(/[–—\- .',]/g, ''), 10);
@@ -2601,10 +2744,10 @@
             }
         }
 
-        // 4. Fallback si l'OCR a manqué le mot "prélevé" mais a la couche orange
+        // 4. Fallback si l'OCR a manqué le mot "prélevé" / "debited" mais a la couche orange
         if (orangeOcrText && typeof orangeOcrText === 'string') {
             const cleanOrange = orangeOcrText.replace(/\r/g, ' ').replace(/\s+/g, ' ');
-            const orangeMatch = cleanOrange.match(/([0-9]{1,3}(?:[ .',][0-9]{3})+|[0-9]{4,7})\s*(?:FCFA|F CFA|CFA|F\b)?/i) ||
+            const orangeMatch = cleanOrange.match(/([0-9]{1,3}(?:[ .',][0-9]{3})+|[0-9]{4,7})\s*(?:FCFA|F\s*CFA|CFA|F\b)?/i) ||
                                 cleanOrange.match(/\b([0-9]{4,7})\b/);
             if (orangeMatch) {
                 const val = parseInt(orangeMatch[1].replace(/[ .',]/g, ''), 10);
@@ -2779,31 +2922,44 @@
         }
     }
 
-    function analyzeProofText(rawText, orangeOcrText) {
-        if (!rawText || rawText.trim().length < 2) {
+    function analyzeProofText(rawText, orangeOcrText, sparseOcrText, topHeaderOcrText) {
+        if ((!rawText || rawText.trim().length < 2) && (!sparseOcrText || sparseOcrText.trim().length < 2)) {
             document.getElementById('proof-analysis-result')?.classList.add('hidden');
             state.currentAnalyzedProof = null;
             return;
         }
 
-        let text = rawText.replace(/\r/g, '').trim();
-        text = text.replace(/\b([TI1l])\s*[_\-\.]\s*([0-9A-Za-z]{3,35})\b/g, 'T_$2');
-        text = text.replace(/\b(t_)([0-9A-Za-z]{3,35})\b/g, 'T_$2');
-        text = text.replace(/\b(P\s*P)\s*([0-9A-Za-z.]{4,35})\b/gi, 'PP$2');
-        text = text.replace(/\b(M\s*P)\s*([0-9A-Za-z.]{4,35})\b/gi, 'MP$2');
-        text = text.replace(/\b(C\s*I)\s*([0-9A-Za-z.]{4,35})\b/gi, 'CI$2');
-        text = text.replace(/\b(O\s*M)\s*([0-9A-Za-z.]{4,35})\b/gi, 'OM$2');
+        function normalizeOcrText(src) {
+            if (!src) return '';
+            let t = src.replace(/\r/g, '').trim();
+            t = t.replace(/\b([TI1l])\s*[_\-\.]\s*([0-9A-Za-z]{3,35})\b/g, 'T_$2');
+            t = t.replace(/\b(t_)([0-9A-Za-z]{3,35})\b/g, 'T_$2');
+            t = t.replace(/\b(P\s*P)\s*([0-9A-Za-z.]{4,35})\b/gi, 'PP$2');
+            t = t.replace(/\b(M\s*P)\s*([0-9A-Za-z.]{4,35})\b/gi, 'MP$2');
+            t = t.replace(/\b(C\s*I)\s*([0-9A-Za-z.]{4,35})\b/gi, 'CI$2');
+            t = t.replace(/\b(O\s*M)\s*([0-9A-Za-z.]{4,35})\b/gi, 'OM$2');
+            // Recomposer les références coupées sur plusieurs lignes par l'OCR ou l'affichage (ex: PP261104.2142.B2434 \n 8)
+            t = t.replace(/\b((?:PP|MP|CI|OM)[0-9A-Za-z.]{6,25})\s*\r?\n\s*([0-9A-Za-z]{1,6})\b/gi, '$1$2');
+            return t;
+        }
 
-        // Recomposer les références coupées sur plusieurs lignes par l'OCR ou l'affichage (ex: PP261104.2142.B2434 \n 8)
-        text = text.replace(/\b((?:PP|MP|CI|OM)[0-9A-Za-z.]{6,25})\s*\r?\n\s*([0-9A-Za-z]{1,6})\b/gi, '$1$2');
+        const text = normalizeOcrText(rawText);
+        const sparseText = normalizeOcrText(sparseOcrText);
+        const topText = normalizeOcrText(topHeaderOcrText);
+        const combinedText = [text, sparseText].filter(Boolean).join('\n');
 
-        const waveRefMatch = text.match(/\b(T_[0-9A-Za-z_-]{3,35})\b/i) || text.match(/(T_[0-9A-Za-z_-]+)/i);
-        let omRefMatch = text.match(/\b((?:PP|MP|CI|OM)[0-9A-Za-z.]{6,35})\b/i);
+        const waveRefMatch = text.match(/\b(T_[0-9A-Za-z_-]{3,35})\b/i) ||
+                             text.match(/(T_[0-9A-Za-z_-]+)/i) ||
+                             sparseText.match(/\b(T_[0-9A-Za-z_-]{3,35})\b/i) ||
+                             sparseText.match(/(T_[0-9A-Za-z_-]+)/i);
+
+        let omRefMatch = text.match(/\b((?:PP|MP|CI|OM)[0-9A-Za-z.]{6,35})\b/i) ||
+                         sparseText.match(/\b((?:PP|MP|CI|OM)[0-9A-Za-z.]{6,35})\b/i);
         if (!omRefMatch) {
-            const refKeyword = text.match(/(?:référence|reference|ref\.?)\s*:?\s*([0-9A-Za-z.\s]{4,35})/i);
+            const refKeyword = combinedText.match(/(?:r[eé]f[eé]rence|ref\.?|transaction\s*id|id\s*(?:de\s*)?transaction)\s*:?\s*([0-9A-Za-z.\s]{4,35})/i);
             if (refKeyword && refKeyword[1]) {
                 const cleanKRef = refKeyword[1].replace(/\s+/g, '').replace(/\.+$/, '');
-                if (cleanKRef.length >= 6) {
+                if (cleanKRef.length >= 6 && !/^T_/i.test(cleanKRef)) {
                     omRefMatch = [null, cleanKRef];
                 }
             }
@@ -2816,22 +2972,38 @@
         let isAlreadyUsed = false;
         let duplicateCheck = null;
         let isMerchantValid = true;
+        let isBeneficiaryValidFlag = true;
         let detectedMerchant = "N/A";
 
         if (waveRefMatch) {
             detectedMode = "Wave Mobile";
             extractedRef = waveRefMatch[1].toUpperCase();
 
-            // 1. Validation du Marchand Wave : "Pitchou maillots"
-            const isMerchantCompliant = isPitchouMaillotsMerchant(text);
+            // 1. Validation du Marchand Wave : "Pitchou maillots" (FR: Paiement Pitchou maillots / EN: Paid Pitchou maillots)
+            const isMerchantCompliant = isPitchouMaillotsMerchant(text) || isPitchouMaillotsMerchant(sparseText) || isPitchouMaillotsMerchant(topText);
             isMerchantValid = isMerchantCompliant;
-            detectedMerchant = isMerchantCompliant ? "Pitchou maillots" : extractWaveMerchantLabel(text);
+            detectedMerchant = isMerchantCompliant ? "Pitchou maillots" : (extractWaveMerchantLabel(text) !== "Non détecté" ? extractWaveMerchantLabel(text) : extractWaveMerchantLabel(sparseText));
 
-            // 2. Sur Wave : le montant à considérer est celui au-dessus de la mention "Paiement Pitchou maillots" en gras (-10.000F)
-            const parsedWave = extractWaveAmount(text);
+            // 2. Sélection adaptative du montant Wave (Priorité au montant en haut en gras au-dessus de "Paiement/Paid Pitchou maillots")
+            const waveCandidates = [
+                extractWaveAmount(text),
+                sparseText ? extractWaveAmount(sparseText) : { found: false, source: 'none', amount: 0 },
+                topText ? extractWaveAmount(topText) : { found: false, source: 'none', amount: 0 }
+            ].filter(c => c && c.found);
+
+            const sourcePriority = {
+                'v2_above_pitchou': 1,
+                'v1_montant_label': 2,
+                'v1_below_pitchou': 3,
+                'above_paiement': 4,
+                'global_negative_fallback': 5,
+                'global_10k_fallback': 6
+            };
+            waveCandidates.sort((a, b) => (sourcePriority[a.source] || 99) - (sourcePriority[b.source] || 99));
+            const parsedWave = waveCandidates.length > 0 ? waveCandidates[0] : { amount: 0, found: false, source: 'none' };
             detectedAmount = parsedWave.amount; // -10000 si -10.000F
 
-            // 3. Le montant Wave doit être le montant négatif au-dessus de "Paiement Pitchou maillots" et correspondre exactement à -10.000F (-10000)
+            // 3. Le montant Wave doit être le montant débité officiel (-10.000F / -10000)
             const isAmountValid = (detectedAmount === -10000);
 
             // 4. RÈGLE ANTI-FRAUDE : Contrôle strict de réutilisation du même identifiant Wave (T_...)
@@ -2846,13 +3018,21 @@
             detectedMode = "Orange Money";
             extractedRef = omRefMatch[1].toUpperCase().replace(/\.+$/, '');
 
-            // 1. Validation STRICTE du Bénéficiaire Orange Money : 0777588706 DOIT OBLIGATOIREMENT FIGURER SUR LA PREUVE
-            const isBeneficiaryValid = isOrangeMoneyBeneficiaryValid(text);
-            isMerchantValid = isBeneficiaryValid;
-            detectedMerchant = isBeneficiaryValid ? "0777588706" : extractOrangeMoneyBeneficiary(text);
+            // 1. Validation STRICTE du Bénéficiaire Orange Money : 0777588706 DOIT OBLIGATOIREMENT FIGURER SUR LA PREUVE (FR & EN)
+            isBeneficiaryValidFlag = isOrangeMoneyBeneficiaryValid(text) || isOrangeMoneyBeneficiaryValid(sparseText);
+            isMerchantValid = isBeneficiaryValidFlag;
+            detectedMerchant = isBeneficiaryValidFlag ? "0777588706" : extractOrangeMoneyBeneficiary(combinedText);
 
-            // 2. Sur Orange : Le montant à considérer est « Montant prélevé » : doit être de -10000 pour être exact
-            const parsedAmount = extractOrangeMoneyAmount(text, orangeOcrText);
+            // 2. Sur Orange : Le montant à considérer est « Montant prélevé » / « Amount debited » : doit être de -10000
+            let parsedAmount = extractOrangeMoneyAmount(text, orangeOcrText);
+            if ((!parsedAmount.found || parsedAmount.source === 'orange_layer_fallback') && sparseText) {
+                const sparseOmAmt = extractOrangeMoneyAmount(sparseText, orangeOcrText);
+                if (sparseOmAmt.found && sparseOmAmt.source !== 'orange_layer_fallback') {
+                    parsedAmount = sparseOmAmt;
+                } else if (!parsedAmount.found && sparseOmAmt.found) {
+                    parsedAmount = sparseOmAmt;
+                }
+            }
             detectedAmount = parsedAmount.amount; // -10000
 
             // 3. Le « Montant prélevé » Orange Money doit être de -10000 pour être exact
@@ -2864,7 +3044,7 @@
                 isAlreadyUsed = true;
             }
 
-            isCompliant = isBeneficiaryValid && isAmountValid && !isAlreadyUsed;
+            isCompliant = isBeneficiaryValidFlag && isAmountValid && !isAlreadyUsed;
 
         } else {
             rejectInvalidProof("Aucun ID de transaction débutant par « T_ » (Wave) ou « PP / MP » (Orange) trouvé sur ce document.");
@@ -2883,7 +3063,7 @@
             montantPreleve: detectedAmount,
             isValid: isActuallyValid,
             isAlreadyUsed: isAlreadyUsed,
-            isBeneficiaryValid: detectedMode === "Orange Money" ? isOrangeMoneyBeneficiaryValid(text) : true,
+            isBeneficiaryValid: detectedMode === "Orange Money" ? isBeneficiaryValidFlag : true,
             isAmountValid: (detectedAmount === -10000),
             duplicateCheck: duplicateCheck
         };
@@ -3631,6 +3811,14 @@
                 btnTicketJpg.setAttribute('disabled', 'true');
                 btnTicketJpg.classList.add('opacity-50', 'cursor-not-allowed');
             }
+            if (btnDownloadMobilePass) {
+                btnDownloadMobilePass.setAttribute('disabled', 'true');
+                btnDownloadMobilePass.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+            if (btnOpenVisitorPass) {
+                btnOpenVisitorPass.setAttribute('disabled', 'true');
+                btnOpenVisitorPass.classList.add('opacity-50', 'cursor-not-allowed');
+            }
             if (btnShare) {
                 btnShare.setAttribute('disabled', 'true');
                 btnShare.classList.add('opacity-50', 'cursor-not-allowed');
@@ -3730,10 +3918,18 @@
             stubStatus.innerText = "ACCÈS VALIDÉ";
         }
 
-        // Enable All Action Buttons (including WhatsApp Share)
+        // Enable All Action Buttons (including WhatsApp Share, Smartphone Pass & Visitor Screen)
         if (btnTicketJpg) {
             btnTicketJpg.removeAttribute('disabled');
             btnTicketJpg.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+        if (btnDownloadMobilePass) {
+            btnDownloadMobilePass.removeAttribute('disabled');
+            btnDownloadMobilePass.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+        if (btnOpenVisitorPass) {
+            btnOpenVisitorPass.removeAttribute('disabled');
+            btnOpenVisitorPass.classList.remove('opacity-50', 'cursor-not-allowed');
         }
         if (btnShare) {
             btnShare.removeAttribute('disabled');
@@ -3752,8 +3948,204 @@
         initializeLucideIcons();
     }
 
+    // =========================================================================
+    // MOTEUR D'EXPORT ET SAUVEGARDE UNIVERSEL (100% COMPATIBLE IPHONE / ANDROID / PC)
+    // Résout le problème Safari iOS où les data:URL ne se lisent pas ou sont corrompues.
+    // =========================================================================
+    let currentIPhoneExportState = {
+        blobUrl: null,
+        blob: null,
+        file: null,
+        filename: '',
+        title: '',
+        subtitle: ''
+    };
+
+    function isAppleTouchDevice() {
+        return /iPad|iPhone|iPod/.test(navigator.userAgent) || 
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    async function saveImageFileSafely({ canvas, blob, url, filename = 'billet.jpg', title = 'Billet Officiel', subtitle = '' }) {
+        try {
+            let finalBlob = blob;
+            if (!finalBlob && canvas) {
+                finalBlob = await new Promise((resolve) => {
+                    if (canvas.toBlob) {
+                        canvas.toBlob(b => resolve(b), 'image/jpeg', 0.95);
+                    } else {
+                        try {
+                            const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
+                            fetch(dataUrl).then(r => r.blob()).then(resolve).catch(() => resolve(null));
+                        } catch (e) {
+                            resolve(null);
+                        }
+                    }
+                });
+            } else if (!finalBlob && url) {
+                try {
+                    const res = await fetch(url);
+                    finalBlob = await res.blob();
+                } catch (e) {
+                    console.warn("Erreur fetch image:", e);
+                }
+            }
+
+            if (!finalBlob) {
+                showNotification("Erreur Export", "Impossible de préparer l'image du billet.", "error");
+                return;
+            }
+
+            // Libérer l'ancienne URL d'objet si existante
+            if (currentIPhoneExportState.blobUrl) {
+                try { URL.revokeObjectURL(currentIPhoneExportState.blobUrl); } catch (e) {}
+            }
+
+            const blobUrl = URL.createObjectURL(finalBlob);
+            let fileObj = null;
+            try {
+                fileObj = new File([finalBlob], filename, { type: 'image/jpeg' });
+            } catch (e) {
+                console.warn("File constructor notice:", e);
+            }
+
+            currentIPhoneExportState = {
+                blobUrl: blobUrl,
+                blob: finalBlob,
+                file: fileObj,
+                filename: filename,
+                title: title,
+                subtitle: subtitle
+            };
+
+            const isIOS = isAppleTouchDevice();
+
+            // 1. SUR IPHONE / IPAD : Web Share API Level 2 (files)
+            // C'est le SEUL moyen natif sur iOS permettant à l'utilisateur de toucher
+            // "Enregistrer l'image" pour la déposer directement dans l'app "Photos" (Pellicule).
+            if (isIOS && fileObj && typeof navigator.share === 'function') {
+                let canShareFiles = false;
+                try {
+                    if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
+                        canShareFiles = true;
+                    }
+                } catch (e) {
+                    canShareFiles = false;
+                }
+
+                if (canShareFiles) {
+                    try {
+                        await navigator.share({
+                            files: [fileObj],
+                            title: title,
+                            text: `${title} - Nuit de JACOB à Israel (10 Ans EMCI Horeb)`
+                        });
+                        showNotification("Billet Enregistré !", "Pass enregistré avec succès dans vos photos !", "success");
+                        return;
+                    } catch (err) {
+                        if (err.name === 'AbortError') {
+                            console.log("Feuille de partage iOS refermée.");
+                        } else {
+                            console.warn("Erreur navigator.share iOS:", err);
+                        }
+                        // Si l'utilisateur referme la feuille de partage ou si erreur,
+                        // on affiche la modal d'aide iPhone avec l'appui long garanti.
+                        openIPhoneTicketPreviewModal();
+                        return;
+                    }
+                }
+            }
+
+            // 2. Si c'est iOS et Web Share non supporté ou navigateur in-app (Instagram, WhatsApp, etc.) :
+            // Ouvrir immédiatement la modal d'aperçu dédiée avec guide visuel pour iPhone
+            if (isIOS) {
+                openIPhoneTicketPreviewModal();
+                return;
+            }
+
+            // 3. SUR PC / ANDROID / AUTRES NAVIGATEURS : Téléchargement Blob direct standard
+            const link = document.createElement('a');
+            link.href = blobUrl;
+            link.download = filename;
+            link.target = '_blank';
+            document.body.appendChild(link);
+            link.click();
+            setTimeout(() => {
+                try { document.body.removeChild(link); } catch (e) {}
+            }, 500);
+
+            showNotification("Billet Téléchargé !", `Votre billet (${filename}) a été téléchargé avec succès.`, "success");
+        } catch (err) {
+            console.error("Erreur saveImageFileSafely:", err);
+            showNotification("Erreur", "Impossible de sauvegarder l'image.", "error");
+        }
+    }
+
+    function openIPhoneTicketPreviewModal() {
+        const modal = document.getElementById('modal-iphone-ticket-preview');
+        if (!modal) return;
+
+        const img = document.getElementById('iphone-preview-image');
+        const titleEl = document.getElementById('iphone-modal-title');
+        const subEl = document.getElementById('iphone-modal-subtitle');
+
+        if (img && currentIPhoneExportState.blobUrl) {
+            img.src = currentIPhoneExportState.blobUrl;
+        }
+        if (titleEl && currentIPhoneExportState.title) {
+            titleEl.innerText = currentIPhoneExportState.title;
+        }
+        if (subEl && currentIPhoneExportState.subtitle) {
+            subEl.innerText = currentIPhoneExportState.subtitle;
+        }
+
+        modal.classList.remove('hidden');
+        if (typeof initializeLucideIcons === 'function') {
+            initializeLucideIcons();
+        }
+    }
+
+    function closeIPhoneTicketPreviewModal() {
+        const modal = document.getElementById('modal-iphone-ticket-preview');
+        if (modal) {
+            modal.classList.add('hidden');
+        }
+    }
+
+    async function triggerIPhoneShareOrSave() {
+        if (currentIPhoneExportState.file && navigator.canShare && navigator.canShare({ files: [currentIPhoneExportState.file] })) {
+            try {
+                await navigator.share({
+                    files: [currentIPhoneExportState.file],
+                    title: currentIPhoneExportState.title || "Pass Officiel",
+                    text: `${currentIPhoneExportState.title || "Pass"} - 10 Ans EMCI Horeb`
+                });
+                showNotification("Billet Enregistré !", "Pass enregistré avec succès dans vos photos !", "success");
+                closeIPhoneTicketPreviewModal();
+                return;
+            } catch (e) {
+                console.log("Partage non abouti:", e);
+            }
+        }
+        if (currentIPhoneExportState.blobUrl) {
+            window.open(currentIPhoneExportState.blobUrl, '_blank');
+        }
+    }
+
+    function openIPhoneImageFullscreen() {
+        if (currentIPhoneExportState.blobUrl) {
+            window.open(currentIPhoneExportState.blobUrl, '_blank');
+        }
+    }
+
+    window.saveImageFileSafely = saveImageFileSafely;
+    window.openIPhoneTicketPreviewModal = openIPhoneTicketPreviewModal;
+    window.closeIPhoneTicketPreviewModal = closeIPhoneTicketPreviewModal;
+    window.triggerIPhoneShareOrSave = triggerIPhoneShareOrSave;
+    window.openIPhoneImageFullscreen = openIPhoneImageFullscreen;
+
     // Direct High-Resolution JPG Ticket Card Visual Screenshot Replica (Zero Deformation Guarantee)
-    function downloadTicketImage() {
+    async function downloadTicketImage() {
         const ticket = state.currentTicket;
         if (!ticket) {
             showNotification("Aucun Billet Émis", "Veuillez d'abord générer un billet avant de le télécharger.", "error");
@@ -3993,14 +4385,18 @@
         ctx.font = "900 15px monospace";
         ctx.fillText("✓ ACCÈS VALIDÉ", 1173, 509);
 
-        // Trigger Download
-        const link = document.createElement('a');
-        link.download = `Billet_Officiel_${(ticket.nom || 'Participant')}_${(ticket.prenom || '')}_${ticketId.replace('#','')}.jpg`;
-        link.href = canvas.toDataURL('image/jpeg', 0.98);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        showNotification("Billet Téléchargé !", `Votre Billet Officiel (${ticketId}) en haute définition (JPG) a été téléchargé avec succès.`, "success");
+        // Sauvegarde universelle compatible iPhone / Photos / Android / PC
+        const cleanNom = (ticket.nom || 'Participant').replace(/[^a-zA-Z0-9_-]/g, '_');
+        const cleanPrenom = (ticket.prenom || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+        const cleanId = ticketId.replace(/[^a-zA-Z0-9_-]/g, '');
+        const filename = `Billet_Officiel_${cleanNom}_${cleanPrenom}_${cleanId}.jpg`;
+
+        await saveImageFileSafely({
+            canvas: canvas,
+            filename: filename,
+            title: `Billet Officiel - ${fullName} (${ticketId})`,
+            subtitle: `Pass ${cat} (${prixStr}) • Table: ${tableName}`
+        });
     }
 
     /**
@@ -4082,7 +4478,7 @@
     /**
      * Téléchargement direct du fichier JPEG original du verset attribué (créa 100% intacte)
      */
-    function downloadVersetImage() {
+    async function downloadVersetImage() {
         const ticket = state.currentTicket;
         if (!ticket) {
             showNotification("Aucun Billet Émis", "Veuillez d'abord générer ou rechercher votre billet.", "error");
@@ -4113,20 +4509,30 @@
         const cleanPrenom = (ticket.prenom || 'Festivalier').replace(/[^a-zA-Z0-9_-]/g, '_');
         const downloadFilename = `Verset_2027_${cleanPrenom}_${cleanNom}_${rawFileName}`;
 
-        // Téléchargement textuel direct du fichier sans altérer la créa
-        const link = document.createElement('a');
-        link.href = encodeURI(verseUrl);
-        link.download = downloadFilename;
-        link.target = '_blank';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        showNotification(
-            "Verset Biblique Téléchargé !", 
-            `Votre verset prophétique unique (${rawFileName}) a été téléchargé avec succès.`, 
-            "success"
-        );
+        try {
+            const res = await fetch(verseUrl);
+            const blob = await res.blob();
+            await saveImageFileSafely({
+                blob: blob,
+                filename: downloadFilename,
+                title: `Verset Biblique 2027 - ${ticket.prenom || ''} ${ticket.nom || ''}`,
+                subtitle: `Verset Prophétique Personnel • 10 Ans EMCI Horeb`
+            });
+        } catch (err) {
+            console.warn("Notice fetch verset:", err);
+            const link = document.createElement('a');
+            link.href = encodeURI(verseUrl);
+            link.download = downloadFilename;
+            link.target = '_blank';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showNotification(
+                "Verset Biblique Ouvert", 
+                `Votre verset prophétique unique (${rawFileName}) a été ouvert.`, 
+                "info"
+            );
+        }
     }
 
     function shareTicketWhatsApp() {
@@ -7781,7 +8187,7 @@
         document.getElementById('modal-visitor-pass')?.classList.add('hidden');
     }
 
-    function downloadMobilePassImage() {
+    async function downloadMobilePassImage() {
         const ticket = state.currentTicket;
         if (!ticket) {
             showNotification("Aucun Billet Émis", "Veuillez d'abord générer un pass.", "warning");
@@ -7890,12 +8296,18 @@
         ctx.font = '600 18px system-ui, sans-serif';
         ctx.fillText("Présentez cet écran à l'accueil pour votre émargement", 450, 1280);
 
-        // Download
-        const link = document.createElement('a');
-        link.download = `Pass_Mobile_${ticket.id || 'MYT'}_${ticket.nom || ''}.jpg`;
-        link.href = canvas.toDataURL('image/jpeg', 0.95);
-        link.click();
-        showNotification("Pass Smartphone Téléchargé", "Pass mobile enregistré avec succès dans vos photos !", "success");
+        // Sauvegarde universelle compatible iPhone / Photos / Android / PC
+        const cleanNom = (ticket.nom || 'Participant').replace(/[^a-zA-Z0-9_-]/g, '_');
+        const cleanPrenom = (ticket.prenom || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+        const cleanId = (ticket.id || 'MYT-0001').replace(/[^a-zA-Z0-9_-]/g, '');
+        const filename = `Pass_Smartphone_${cleanNom}_${cleanPrenom}_${cleanId}.jpg`;
+
+        await saveImageFileSafely({
+            canvas: canvas,
+            filename: filename,
+            title: `Pass Smartphone - ${fullName} (#${ticket.id || 'MYT-0001'})`,
+            subtitle: `10 Ans EMCI Horeb • ${tableInfo.fullTableName}`
+        });
     }
 
     let currentZoomLevel = 1;
