@@ -985,7 +985,9 @@
 
     function saveFinanceState() {
         try {
-            localStorage.setItem('myticket_finance_v16', JSON.stringify(state.finance));
+            const payload = JSON.stringify(state.finance);
+            localStorage.setItem('myticket_finance_v16', payload);
+            localStorage.setItem('myticket_finance_v15', payload);
             if (typeof MyTicketCloudDB !== 'undefined') MyTicketCloudDB.syncFinance(state.finance);
         } catch (e) {}
     }
@@ -1048,13 +1050,6 @@
                     });
                 }
             }
-        } catch (e) {}
-    }
-
-    function saveFinanceState() {
-        try {
-            localStorage.setItem('myticket_finance_v15', JSON.stringify(state.finance));
-            if (typeof MyTicketCloudDB !== 'undefined') MyTicketCloudDB.syncFinance(state.finance);
         } catch (e) {}
     }
 
@@ -5355,6 +5350,9 @@
                 donsTbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400 italic">Aucun don enregistré.</td></tr>`;
             } else {
                 dons.forEach((don, idx) => {
+                    const editedBadge = don.modifieLe
+                        ? `<span class="block text-[9px] text-blue-600 font-semibold mt-0.5" title="Modifié le ${don.modifieLe}${don.modifiePar ? ' par ' + don.modifiePar : ''}">Modifié${don.modifiePar ? ' · ' + don.modifiePar.split(' (')[0] : ''}</span>`
+                        : '';
                     donsTbody.innerHTML += `
                         <tr class="hover:bg-slate-50 transition">
                             <td class="py-3 px-4 font-mono text-slate-500">${don.date || '--'}</td>
@@ -5362,9 +5360,13 @@
                             <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800">${don.type || 'Don'}</span></td>
                             <td class="py-3 px-4 font-black text-emerald-700 font-mono">${Number(don.montant || 0).toLocaleString('fr-FR')} FCFA</td>
                             <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 text-[10px] font-bold">${don.compte || 'Espèces'}</span></td>
-                            <td class="py-3 px-4 text-slate-800 font-semibold text-xs">${formatRealOperatorName(don.enregistrePar, idx)}</td>
-                            <td class="py-3 px-4 text-right">
-                                <button onclick="deleteDonation(${idx})" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition" title="Supprimer (mot de passe requis)">
+                            <td class="py-3 px-4 text-slate-800 font-semibold text-xs">${formatRealOperatorName(don.enregistrePar, idx)}${editedBadge}</td>
+                            <td class="py-3 px-4 text-right whitespace-nowrap">
+                                <button type="button" onclick="openEditDonationModal(${idx})" class="px-2.5 py-1.5 text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition inline-flex items-center gap-1 font-bold text-[11px] mr-1.5 cursor-pointer" title="Modifier ce don (code administrateur requis)">
+                                    <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                                    <span>Modifier</span>
+                                </button>
+                                <button type="button" onclick="deleteDonation(${idx})" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer align-middle" title="Supprimer (mot de passe requis)">
                                     <i data-lucide="trash-2" class="h-4 w-4"></i>
                                 </button>
                             </td>
@@ -5893,30 +5895,188 @@
         showNotification("Demande Rejetée", `La demande a été rejetée par ${approverName}. La ligne budgétaire est rétablie au statut 'Prévu'.`, "info");
     }
 
+    function ensureSelectOption(selectEl, value, label) {
+        if (!selectEl || !value) return;
+        const exists = Array.from(selectEl.options).some(opt => opt.value === value);
+        if (!exists) {
+            const opt = document.createElement('option');
+            opt.value = value;
+            opt.textContent = label || value;
+            selectEl.appendChild(opt);
+        }
+    }
+
+    function openEditDonationModal(idx) {
+        const don = (state.finance.dons || [])[idx];
+        if (!don) return;
+
+        const indexEl = document.getElementById('edit-don-index');
+        const summaryEl = document.getElementById('edit-don-summary');
+        const respEl = document.getElementById('edit-don-responsable');
+        const dateEl = document.getElementById('edit-don-date');
+        const nomEl = document.getElementById('edit-don-nom');
+        const typeEl = document.getElementById('edit-don-type');
+        const montantEl = document.getElementById('edit-don-montant');
+        const compteEl = document.getElementById('edit-don-compte');
+        const authInput = document.getElementById('edit-don-auth-code');
+        const errorEl = document.getElementById('edit-don-error-msg');
+
+        if (indexEl) indexEl.value = idx;
+        if (summaryEl) {
+            summaryEl.innerHTML = `Enregistrement actuel : <strong>${don.donateur || '--'}</strong> — <span class="font-mono font-black text-emerald-700">${Number(don.montant || 0).toLocaleString('fr-FR')} FCFA</span> (${don.type || 'Don'}, ${don.compte || 'Espèces'})`;
+            summaryEl.classList.remove('hidden');
+        }
+        if (dateEl) dateEl.value = don.date || new Date().toISOString().split('T')[0];
+        if (nomEl) nomEl.value = don.donateur || '';
+
+        if (typeEl) {
+            const currentType = don.type || 'Don Particulier';
+            ensureSelectOption(typeEl, currentType, currentType);
+            typeEl.value = currentType;
+        }
+
+        if (montantEl) montantEl.value = Number(don.montant || 0);
+
+        if (compteEl) {
+            let currentCompte = don.compte || 'Espèces';
+            if (currentCompte === 'Wave') currentCompte = 'Wave Mobile';
+            ensureSelectOption(compteEl, currentCompte, currentCompte);
+            compteEl.value = currentCompte;
+        }
+
+        if (respEl) {
+            const operatorLabel = formatRealOperatorName(don.enregistrePar, idx);
+            ensureSelectOption(respEl, operatorLabel, operatorLabel);
+            respEl.value = operatorLabel;
+        }
+
+        if (authInput) {
+            authInput.value = '';
+            authInput.type = 'password';
+        }
+        if (errorEl) {
+            errorEl.textContent = '';
+            errorEl.classList.add('hidden');
+        }
+
+        const modal = document.getElementById('modal-edit-donation');
+        if (modal) modal.classList.remove('hidden');
+        initializeLucideIcons();
+        setTimeout(() => {
+            if (montantEl) {
+                montantEl.focus();
+                montantEl.select();
+            }
+        }, 120);
+    }
+
     function closeEditDonationModal() {
         document.getElementById('modal-edit-donation')?.classList.add('hidden');
+        const errorEl = document.getElementById('edit-don-error-msg');
+        if (errorEl) {
+            errorEl.textContent = '';
+            errorEl.classList.add('hidden');
+        }
     }
 
     function submitEditDonation(event) {
         event.preventDefault();
-        const idx = parseInt(document.getElementById('edit-don-index').value);
-        const code = document.getElementById('edit-don-auth-code').value.trim();
-        if (!verifyPCOFinanceCode('', code)) {
-            showNotification("Mot de passe incorrect", "Autorisation refusée.", "error");
+        const errorEl = document.getElementById('edit-don-error-msg');
+        const showModalError = (msg) => {
+            if (errorEl) {
+                errorEl.textContent = msg;
+                errorEl.classList.remove('hidden');
+            }
+        };
+        if (errorEl) {
+            errorEl.textContent = '';
+            errorEl.classList.add('hidden');
+        }
+
+        const idx = parseInt(document.getElementById('edit-don-index')?.value, 10);
+        const authInput = document.getElementById('edit-don-auth-code');
+        const code = (authInput ? authInput.value : '').trim();
+
+        if (!code) {
+            showModalError("Veuillez saisir un code Administrateur pour valider la modification.");
+            showNotification("Code Requis", "Veuillez saisir votre code Administrateur.", "warning");
+            authInput?.focus();
+            return;
+        }
+
+        if (!verifyPersonalOrAdminPassword(code)) {
+            showModalError("Code Administrateur incorrect. La modification a été refusée.");
+            showNotification("Mot de passe incorrect", "Autorisation refusée. Veuillez saisir un code Administrateur valide.", "error");
+            if (authInput) {
+                authInput.value = '';
+                authInput.focus();
+            }
+            return;
+        }
+
+        const newNom = (document.getElementById('edit-don-nom')?.value || '').trim();
+        if (!newNom) {
+            showModalError("Le nom du donateur ou sponsor est obligatoire.");
+            document.getElementById('edit-don-nom')?.focus();
+            return;
+        }
+
+        const newMontant = Number(document.getElementById('edit-don-montant')?.value);
+        if (!Number.isFinite(newMontant) || newMontant <= 0) {
+            showModalError("Veuillez saisir un montant valide supérieur à 0 FCFA.");
+            document.getElementById('edit-don-montant')?.focus();
             return;
         }
 
         const don = (state.finance.dons || [])[idx];
-        if (don) {
-            don.donateur = document.getElementById('edit-don-nom').value.trim();
-            don.type = document.getElementById('edit-don-type').value;
-            don.montant = Number(document.getElementById('edit-don-montant').value);
-            don.compte = document.getElementById('edit-don-compte').value;
-            saveFinanceState();
-            closeEditDonationModal();
-            renderFinanceDashboard();
-            showNotification("Don Modifié", "Mise à jour enregistrée avec succès.", "success");
+        if (!don) {
+            showModalError("Don introuvable. Veuillez fermer et réessayer.");
+            return;
         }
+
+        const oldNom = (don.donateur || '').trim();
+        const oldMontant = Number(don.montant || 0);
+        const newDate = (document.getElementById('edit-don-date')?.value || '').trim();
+        const newType = document.getElementById('edit-don-type')?.value || don.type || 'Don Particulier';
+        const newCompte = document.getElementById('edit-don-compte')?.value || don.compte || 'Espèces';
+        const newResp = document.getElementById('edit-don-responsable')?.value || don.enregistrePar;
+
+        don.donateur = newNom;
+        don.type = newType;
+        don.montant = newMontant;
+        don.compte = newCompte;
+        if (newDate) don.date = newDate;
+        if (newResp) don.enregistrePar = newResp;
+        don.modifiePar = (state.user && !state.user.isVisitor && state.user.name) ? state.user.name : (newResp || 'Administrateur');
+        don.modifieLe = new Date().toISOString().split('T')[0];
+
+        // Mettre à jour la référence donateurOrigine sur les Pass Gold liés si le nom a été modifié
+        if (oldNom && newNom.toLowerCase() !== oldNom.toLowerCase() && Array.isArray(state.participants)) {
+            let participantsUpdated = false;
+            state.participants.forEach(p => {
+                if (p && p.donateurOrigine && p.donateurOrigine.trim().toLowerCase() === oldNom.toLowerCase()) {
+                    p.donateurOrigine = newNom;
+                    participantsUpdated = true;
+                    if (typeof MyTicketCloudDB !== 'undefined' && MyTicketCloudDB.syncParticipant) {
+                        MyTicketCloudDB.syncParticipant(p);
+                    }
+                }
+            });
+            if (participantsUpdated) {
+                try { localStorage.setItem('myticket_participants_v8', JSON.stringify(state.participants)); } catch (e) {}
+            }
+        }
+
+        saveFinanceState();
+        closeEditDonationModal();
+        renderFinanceDashboard();
+        if (typeof populateGoldDonorsDropdown === 'function') populateGoldDonorsDropdown();
+
+        const amountChanged = oldMontant !== newMontant;
+        const msg = amountChanged
+            ? `Don de ${newNom} mis à jour : ${oldMontant.toLocaleString('fr-FR')} FCFA → ${newMontant.toLocaleString('fr-FR')} FCFA.`
+            : `Don de ${newNom} (${newMontant.toLocaleString('fr-FR')} FCFA) mis à jour avec succès.`;
+        showNotification("Don Modifié !", msg, "success");
     }
 
     function executeQuickCheckIn() {

@@ -19,7 +19,7 @@
     <!-- High-Performance Precompiled Stylesheet (0ms Main-Thread Compilation) -->
         <!-- Preload Critical CSS and JS for ultra-fast load -->
     <link rel="preload" href="assets/tailwind.css?v=3" as="style">
-    <link rel="preload" href="assets/app.js?v=23" as="script">
+    <link rel="preload" href="assets/app.js?v=24" as="script">
     <link rel="stylesheet" href="assets/tailwind.css?v=3">
     
     <!-- Lightweight UI Libraries with Defer (Non-blocking) -->
@@ -34,7 +34,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js" defer></script>
         <!-- Core Application Bundle (Fast Cached Asset) -->
-    <script src="assets/app.js?v=23" defer></script>
+    <script src="assets/app.js?v=24" defer></script>
 
 
 
@@ -2687,60 +2687,6 @@
     </div>
 </div>
 
-<!-- MODAL EDIT DONATION -->
-<div id="modal-edit-donation" class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 hidden">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-100">
-        <div class="flex items-center justify-between">
-            <h3 class="font-display font-bold text-base text-slate-900">Modifier la Contribution</h3>
-            <button onclick="closeEditDonationModal()" class="text-slate-400 hover:text-slate-600">
-                <i data-lucide="x" class="h-5 w-5"></i>
-            </button>
-        </div>
-        <form onsubmit="submitEditDonation(event)" class="space-y-3">
-            <input type="hidden" id="edit-don-index">
-            <div class="space-y-1">
-                <label class="text-xs font-bold text-slate-700">Nom du Donateur / Sponsor *</label>
-                <input type="text" id="edit-don-nom" required class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-900">
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div class="space-y-1">
-                    <label class="text-xs font-bold text-slate-700">Type *</label>
-                    <select id="edit-don-type" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-white font-semibold">
-                        <option value="Don Particulier">Don Particulier</option>
-                        <option value="Sponsoring">Sponsoring</option>
-                        <option value="Offrande">Offrande</option>
-                    </select>
-                </div>
-                <div class="space-y-1">
-                    <label class="text-xs font-bold text-slate-700">Montant (FCFA) *</label>
-                    <input type="number" id="edit-don-montant" required class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-black text-slate-900">
-                </div>
-            </div>
-            <div class="space-y-1">
-                <label class="text-xs font-bold text-slate-700">Compte Récepteur *</label>
-                <select id="edit-don-compte" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-white font-semibold">
-                    <option value="Espèces">Compte Espèces (Caisse Physique)</option>
-                    <option value="Wave Mobile">Compte Wave Mobile</option>
-                    <option value="Orange Money">Compte Orange Money</option>
-                </select>
-            </div>
-            <div class="space-y-1">
-                <label class="text-xs font-bold text-slate-700">Mot de Passe PCO / Finance *</label>
-                <div class="relative">
-                    <input type="password" id="edit-don-auth-code" required placeholder="Saisir mot de passe d'autorisation" class="w-full pl-4 pr-10 py-2.5 rounded-xl border-2 border-slate-200 text-xs font-mono text-center shadow-inner">
-                    <button type="button" onclick="togglePasswordVisibility('edit-don-auth-code', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-600 transition cursor-pointer p-1" title="Afficher/Masquer le mot de passe">
-                        <i data-lucide="eye" class="h-4 w-4"></i>
-                    </button>
-                </div>
-            </div>
-            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button type="button" onclick="closeEditDonationModal()" class="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold">Annuler</button>
-                <button type="submit" class="px-5 py-2 bg-emerald-600 text-white rounded-xl text-xs font-black shadow-md">Enregistrer</button>
-            </div>
-        </form>
-    </div>
-</div>
-
 <!-- TOAST NOTIFICATION -->
 <div id="toast-notification" class="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-brand-dark text-white px-5 py-4 rounded-2xl shadow-2xl border border-slate-800 transform translate-y-24 opacity-0 pointer-events-none transition-all duration-300">
     <div id="toast-icon-bg" class="p-2 bg-emerald-500 text-white rounded-xl">
@@ -3279,7 +3225,7 @@
     <!-- MODAL: MODIFICATION D'UN DON / SPONSORING                      -->
     <!-- ============================================================== -->
     <div id="modal-edit-donation" class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 hidden">
-        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-5 shadow-2xl border border-slate-100 animate-in zoom-in-95">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-5 shadow-2xl border border-slate-100 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-slate-100 pb-4">
                 <div class="flex items-center gap-2.5">
                     <div class="h-10 w-10 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center font-black shadow-inner">
@@ -3287,68 +3233,81 @@
                     </div>
                     <div>
                         <h3 class="font-display font-black text-lg text-slate-900">Modifier un Don / Sponsoring</h3>
-                        <p class="text-[11px] text-slate-500 font-semibold">Mise à jour réservée aux PCOs & Finances</p>
+                        <p class="text-[11px] text-slate-500 font-semibold">Mise à jour protégée par code Administrateur</p>
                     </div>
                 </div>
-                <button onclick="closeEditDonationModal()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-full hover:bg-slate-100 transition">
+                <button type="button" onclick="closeEditDonationModal()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-full hover:bg-slate-100 transition cursor-pointer">
                     <i data-lucide="x" class="h-5 w-5"></i>
                 </button>
             </div>
+
+            <div id="edit-don-summary" class="hidden px-3.5 py-2.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 font-semibold"></div>
+
             <form onsubmit="submitEditDonation(event)" class="space-y-4">
                 <input type="hidden" id="edit-don-index">
 
-                <div class="space-y-1">
-                    <label class="text-xs font-bold text-slate-700">Responsable Modificateur (PCO / Finances) *</label>
-                    <select id="edit-don-responsable" required class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-white font-bold text-slate-800 focus:outline-none focus:border-brand-orange">
-                        <option value="Aude-Eunice Koffi (Comité Financier)">Aude-Eunice Koffi — Comité Financier / Trésorerie</option>
-                        <option value="Charlemagne Agnero (PCO Opérationnel)">Charlemagne Agnero — Coordination Opérationnelle (PCO Opérationnel)</option>
-                        <option value="Yao Marc-Emmanuel (Coordination Stratégique)">Yao Marc-Emmanuel — Coordination Stratégique</option>
-                        <option value="Kouassi Ange (Comité Administratif)">Kouassi Ange — Comité Administratif</option>
-                    </select>
-                </div>
-
-                <div class="space-y-1">
-                    <label class="text-xs font-bold text-slate-700">Nom du Donateur ou Sponsor *</label>
-                    <input type="text" id="edit-don-nom" required class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:border-brand-orange">
-                </div>
-
-                <div class="grid grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1">
-                        <label class="text-xs font-bold text-slate-700">Type de Recette *</label>
-                        <select id="edit-don-type" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-white font-semibold focus:outline-none focus:border-brand-orange">
+                        <label for="edit-don-responsable" class="text-xs font-bold text-slate-700">Responsable / Opérateur *</label>
+                        <select id="edit-don-responsable" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs bg-white font-bold text-slate-800 focus:outline-none focus:border-blue-500">
+                            <option value="Aude-Eunice Koffi (Comité Financier)">Aude-Eunice Koffi — Comité Financier</option>
+                            <option value="Charlemagne Agnero (PCO Opérationnel)">Charlemagne Agnero — PCO Opérationnel</option>
+                            <option value="Yao Marc-Emmanuel (Coordination Stratégique)">Yao Marc-Emmanuel — Coordination Stratégique</option>
+                            <option value="Kouassi Ange (Comité Administratif)">Kouassi Ange — Comité Administratif</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1">
+                        <label for="edit-don-date" class="text-xs font-bold text-slate-700">Date du don *</label>
+                        <input type="date" id="edit-don-date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <label for="edit-don-nom" class="text-xs font-bold text-slate-700">Nom du Donateur ou Sponsor *</label>
+                    <input type="text" id="edit-don-nom" required class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label for="edit-don-type" class="text-xs font-bold text-slate-700">Type de Recette *</label>
+                        <select id="edit-don-type" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs bg-white font-semibold focus:outline-none focus:border-blue-500">
                             <option value="Don Particulier">Don Particulier</option>
+                            <option value="Don Partenaire">Don Partenaire</option>
+                            <option value="Soutien Particulier">Soutien Particulier</option>
                             <option value="Sponsoring">Sponsoring</option>
                             <option value="Offrande">Offrande</option>
                         </select>
                     </div>
                     <div class="space-y-1">
-                        <label class="text-xs font-bold text-slate-700">Montant (FCFA) *</label>
-                        <input type="number" id="edit-don-montant" required min="1000" step="500" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-brand-orange">
+                        <label for="edit-don-montant" class="text-xs font-bold text-slate-700">Montant (FCFA) *</label>
+                        <input type="number" id="edit-don-montant" required min="1" step="1" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-black text-emerald-700 focus:outline-none focus:border-blue-500">
                     </div>
                 </div>
 
                 <div class="space-y-1">
-                    <label class="text-xs font-bold text-slate-700">Compte Cible d'Encaissement *</label>
-                    <select id="edit-don-compte" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-white font-semibold focus:outline-none focus:border-brand-orange">
+                    <label for="edit-don-compte" class="text-xs font-bold text-slate-700">Compte Cible d'Encaissement *</label>
+                    <select id="edit-don-compte" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-white font-semibold focus:outline-none focus:border-blue-500">
                         <option value="Espèces">Compte Espèces (Caisse Physique)</option>
                         <option value="Wave Mobile">Compte Wave Mobile</option>
                         <option value="Orange Money">Compte Orange Money</option>
+                        <option value="Virement">Virement Bancaire</option>
                     </select>
                 </div>
 
                 <div class="space-y-1">
-                    <label class="text-xs font-bold text-slate-700">Mot de Passe PCO / Finance *</label>
+                    <label for="edit-don-auth-code" class="text-xs font-bold text-slate-700">Code / Mot de passe Administrateur *</label>
                     <div class="relative">
-                        <input type="password" id="edit-don-auth-code" required placeholder="Saisir votre mot de passe d'autorisation" class="w-full pl-4 pr-10 py-2.5 rounded-xl border-2 border-slate-200 text-xs font-mono text-center focus:outline-none focus:border-blue-500 shadow-inner">
+                        <input type="password" id="edit-don-auth-code" required placeholder="Saisir le code Administrateur" class="w-full pl-4 pr-10 py-2.5 rounded-xl border-2 border-slate-200 text-xs font-mono text-center focus:outline-none focus:border-blue-500 shadow-inner">
                         <button type="button" onclick="togglePasswordVisibility('edit-don-auth-code', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-blue-600 transition cursor-pointer p-1" title="Afficher/Masquer le mot de passe">
                             <i data-lucide="eye" class="h-4 w-4"></i>
                         </button>
                     </div>
+                    <p id="edit-don-error-msg" class="hidden text-[11px] font-bold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mt-1.5"></p>
                 </div>
 
                 <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">
-                    <button type="button" onclick="closeEditDonationModal()" class="px-4 py-2.5 border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold">Annuler</button>
-                    <button type="submit" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-1.5">
+                    <button type="button" onclick="closeEditDonationModal()" class="px-4 py-2.5 border border-slate-200 text-slate-600 hover:bg-slate-50 rounded-xl text-xs font-semibold cursor-pointer">Annuler</button>
+                    <button type="submit" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 cursor-pointer">
                         <i data-lucide="save" class="h-4 w-4"></i>
                         <span>Enregistrer les Modifications</span>
                     </button>
