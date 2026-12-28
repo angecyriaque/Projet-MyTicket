@@ -8278,11 +8278,32 @@
         } catch (e) {}
     }
 
-    async function openLiveCameraScanner() {
-        const modal = document.getElementById('modal-qr-scanner');
-        if (!modal) return;
+    function resetScannerVisualState() {
+        isTorchOn = false;
+        currentZoomLevel = 1;
+        const zoomLabel = document.getElementById('zoom-label');
+        if (zoomLabel) zoomLabel.innerText = '1x';
+        const torchLabel = document.getElementById('torch-label');
+        if (torchLabel) torchLabel.innerText = 'Flash';
+        const torchBtn = document.getElementById('btn-camera-torch');
+        if (torchBtn) torchBtn.classList.add('hidden');
+        const video = document.getElementById('qr-video-feed');
+        if (video) {
+            video.style.transform = '';
+            video.style.transformOrigin = 'center center';
+        }
+        const boxEl = document.getElementById('qr-viewfinder-box');
+        if (boxEl) {
+            boxEl.className = "absolute inset-0 border-2 border-emerald-400/90 rounded-2xl m-6 sm:m-8 pointer-events-none flex flex-col justify-between p-3 transition-colors duration-200 shadow-[0_0_20px_rgba(16,185,129,0.2)]";
+        }
+        const statusEl = document.getElementById('qr-scanner-status');
+        if (statusEl) {
+            statusEl.innerHTML = '<span class="h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span><span>Recherche en cours... Visez le QR Code</span>';
+            statusEl.className = "absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-black/70 backdrop-blur-xs rounded-full text-[11px] font-semibold text-emerald-300 flex items-center gap-1.5 pointer-events-none border border-emerald-500/30 whitespace-nowrap shadow-md";
+        }
+    }
 
-        // Chargement à la demande des bibliothèques de scan si nécessaire
+    function ensureScanEnginesLoaded() {
         const scanEngines = [];
         if (typeof jsQR === 'undefined' && typeof loadExternalScript === 'function') {
             scanEngines.push(loadExternalScript('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'));
@@ -8290,29 +8311,31 @@
         if (typeof ZXing === 'undefined' && typeof loadExternalScript === 'function') {
             scanEngines.push(loadExternalScript('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js'));
         }
-        if (scanEngines.length > 0) {
-            try { await Promise.all(scanEngines); } catch(e){ console.warn("Notice moteurs scan:", e); }
-        }
+        if (scanEngines.length === 0) return Promise.resolve();
+        return Promise.allSettled(scanEngines).catch(e => console.warn("Notice moteurs scan:", e));
+    }
+
+    async function openLiveCameraScanner() {
+        const modal = document.getElementById('modal-qr-scanner');
+        if (!modal) return;
+
+        // Afficher immédiatement la modale & réinitialiser l'état visuel (évite tout blocage en 4G lente)
+        resetScannerVisualState();
         modal.classList.remove('hidden');
 
+        // Ne pas auto-focus le champ manuel (sinon le clavier mobile recouvre la caméra)
         const manualInput = document.getElementById('modal-scanner-manual-input') || document.getElementById('camera-scan-id-input');
         if (manualInput) {
             manualInput.value = '';
-            manualInput.focus();
+            if (document.activeElement === manualInput) manualInput.blur();
         }
 
-        const statusEl = document.getElementById('qr-scanner-status');
-        if (statusEl) {
-            statusEl.innerHTML = '<span class="h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span><span>Recherche en cours... Visez le QR Code</span>';
-            statusEl.className = "absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-black/70 backdrop-blur-xs rounded-full text-[11px] font-semibold text-emerald-300 flex items-center gap-1.5 pointer-events-none border border-emerald-500/30 whitespace-nowrap shadow-md";
-        }
+        // Lancer le chargement des moteurs JS en arrière-plan SANS bloquer getUserMedia (conserve le geste utilisateur iOS Safari)
+        const enginesPromise = ensureScanEnginesLoaded();
+        const cameraPromise = startCameraStream(currentFacingMode);
 
-        isTorchOn = false;
-        const torchBtn = document.getElementById('btn-camera-torch');
-        if (torchBtn) torchBtn.classList.add('hidden');
-
-        await startCameraStream(currentFacingMode);
         initializeLucideIcons();
+        await Promise.allSettled([cameraPromise, enginesPromise]);
     }
 
     function openVisitorPassModal(ticket = state.currentTicket) {
@@ -8476,6 +8499,7 @@
         const zoomLabel = document.getElementById('zoom-label');
         if (zoomLabel) zoomLabel.innerText = `${currentZoomLevel}x`;
 
+        let appliedHardwareZoom = false;
         if (qrMediaStream) {
             const track = qrMediaStream.getVideoTracks()[0];
             if (track && track.getCapabilities) {
@@ -8484,8 +8508,20 @@
                     if (cap.zoom) {
                         const targetZoom = Math.min(cap.zoom.max, Math.max(cap.zoom.min, currentZoomLevel));
                         await track.applyConstraints({ advanced: [{ zoom: targetZoom }] });
+                        appliedHardwareZoom = true;
                     }
                 } catch(e) {}
+            }
+        }
+
+        // Repli zoom visuel fluide (ex: iPhone Safari sans cap.zoom matériel) pour correspondre au crop numérique
+        const video = document.getElementById('qr-video-feed');
+        if (video) {
+            if (appliedHardwareZoom || currentZoomLevel === 1) {
+                video.style.transform = '';
+            } else {
+                video.style.transformOrigin = 'center center';
+                video.style.transform = `scale(${currentZoomLevel === 2 ? 1.5 : 2.0})`;
             }
         }
     }
@@ -9428,75 +9464,82 @@
         }
         const video = document.getElementById('qr-video-feed');
         if (video) video.srcObject = null;
+        resetScannerVisualState();
     }
 
     function scanQRFromImageFile(event) {
-        const file = event.target.files && event.target.files[0];
+        const inputEl = event.target;
+        const file = inputEl && inputEl.files && inputEl.files[0];
         if (!file) return;
 
+        const resetInput = () => {
+            try { if (inputEl) inputEl.value = ''; } catch (e) {}
+        };
+
         const reader = new FileReader();
+        reader.onerror = () => {
+            resetInput();
+            showNotification("Erreur Lecture Photo", "Impossible de lire le fichier sélectionné.", "error");
+        };
         reader.onload = async function(e) {
             const img = new Image();
+            img.onerror = () => {
+                resetInput();
+                showNotification("Image Invalide", "Le fichier sélectionné n'est pas une image lisible.", "error");
+            };
             img.onload = async function() {
-                // 1. Try Native BarcodeDetector first
-                if (nativeBarcodeDetector) {
-                    try {
-                        const barcodes = await nativeBarcodeDetector.detect(img);
-                        if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
-                            playScanSuccessFeedback();
-                            closeLiveCameraScanner();
-                            executeCheckInForTicketId(barcodes[0].rawValue.trim());
-                            return;
-                        }
-                    } catch (err) {}
-                }
-
-                // 2. jsQR Multi-scale & Contrast Fallback
-                const canvas = document.createElement('canvas');
-                const maxDim = 1000;
-                let w = img.width;
-                let h = img.height;
-                if (w > maxDim || h > maxDim) {
-                    const ratio = Math.min(maxDim / w, maxDim / h);
-                    w = Math.round(w * ratio);
-                    h = Math.round(h * ratio);
-                }
-                canvas.width = w;
-                canvas.height = h;
-                const ctx = canvas.getContext('2d', { willReadFrequently: true });
-                ctx.drawImage(img, 0, 0, w, h);
-                const imgData = ctx.getImageData(0, 0, w, h);
-
-                if (typeof jsQR !== 'undefined') {
-                    // Pass 1: Raw with both normal & inverted contrast
-                    let code = jsQR(imgData.data, imgData.width, imgData.height, {
-                        inversionAttempts: "attemptBoth"
-                    });
-                    if (code && code.data) {
-                        playScanSuccessFeedback();
-                        closeLiveCameraScanner();
-                        executeCheckInForTicketId(code.data.trim());
-                        return;
+                try {
+                    // 1. Native BarcodeDetector en priorité
+                    if (nativeBarcodeDetector) {
+                        try {
+                            const barcodes = await nativeBarcodeDetector.detect(img);
+                            if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+                                playScanSuccessFeedback();
+                                closeLiveCameraScanner();
+                                executeCheckInForTicketId(barcodes[0].rawValue.trim());
+                                return;
+                            }
+                        } catch (err) {}
                     }
 
-                    // Pass 2: Dynamic Min-Max Screen Contrast Normalization
-                    const d = imgData.data;
-                    let minLum = 255, maxLum = 0;
-                    for (let i = 0; i < d.length; i += 4) {
-                        const l = (d[i] * 299 + d[i+1] * 587 + d[i+2] * 114) / 1000;
-                        if (l < minLum) minLum = l;
-                        if (l > maxLum) maxLum = l;
+                    // S'assurer que jsQR et ZXing sont disponibles même si la caméra n'a pas été utilisée
+                    await ensureScanEnginesLoaded();
+
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 1000;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        const ratio = Math.min(maxDim / w, maxDim / h);
+                        w = Math.round(w * ratio);
+                        h = Math.round(h * ratio);
                     }
-                    const range = maxLum - minLum;
-                    if (range > 15) {
-                        for (let i = 0; i < d.length; i += 4) {
-                            const l = (d[i] * 299 + d[i+1] * 587 + d[i+2] * 114) / 1000;
-                            const stretched = Math.min(255, Math.max(0, ((l - minLum) / range) * 255));
-                            d[i] = stretched;
-                            d[i+1] = stretched;
-                            d[i+2] = stretched;
-                        }
-                        code = jsQR(d, imgData.width, imgData.height, {
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                    ctx.drawImage(img, 0, 0, w, h);
+
+                    // 2. ZXing HybridBinarizer (très efficace sur les captures/photos d'écran avec reflets)
+                    if (typeof ZXing !== 'undefined' && ZXing.HTMLCanvasElementLuminanceSource && ZXing.QRCodeReader) {
+                        try {
+                            const lumSource = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+                            const binarizer = new ZXing.HybridBinarizer(lumSource);
+                            const bitmap = new ZXing.BinaryBitmap(binarizer);
+                            const zxResult = new ZXing.QRCodeReader().decode(bitmap);
+                            if (zxResult && zxResult.getText()) {
+                                playScanSuccessFeedback();
+                                closeLiveCameraScanner();
+                                executeCheckInForTicketId(zxResult.getText().trim());
+                                return;
+                            }
+                        } catch (zxErr) {}
+                    }
+
+                    // 3. jsQR Multi-pass & Contrast Normalization Fallback
+                    const imgData = ctx.getImageData(0, 0, w, h);
+                    if (typeof jsQR !== 'undefined') {
+                        // Pass 1: Raw with both normal & inverted contrast
+                        let code = jsQR(imgData.data, imgData.width, imgData.height, {
                             inversionAttempts: "attemptBoth"
                         });
                         if (code && code.data) {
@@ -9505,9 +9548,41 @@
                             executeCheckInForTicketId(code.data.trim());
                             return;
                         }
-                    }
 
-                    showNotification("QR Code Non Détecté", "Aucun QR code lisible trouvé sur cette photo. Essayez de recadrer ou saisissez le code.", "warning");
+                        // Pass 2: Dynamic Min-Max Screen Contrast Normalization
+                        const d = imgData.data;
+                        let minLum = 255, maxLum = 0;
+                        for (let i = 0; i < d.length; i += 4) {
+                            const l = (d[i] * 299 + d[i+1] * 587 + d[i+2] * 114) / 1000;
+                            if (l < minLum) minLum = l;
+                            if (l > maxLum) maxLum = l;
+                        }
+                        const range = maxLum - minLum;
+                        if (range > 15) {
+                            for (let i = 0; i < d.length; i += 4) {
+                                const l = (d[i] * 299 + d[i+1] * 587 + d[i+2] * 114) / 1000;
+                                const stretched = Math.min(255, Math.max(0, ((l - minLum) / range) * 255));
+                                d[i] = stretched;
+                                d[i+1] = stretched;
+                                d[i+2] = stretched;
+                            }
+                            code = jsQR(d, imgData.width, imgData.height, {
+                                inversionAttempts: "attemptBoth"
+                            });
+                            if (code && code.data) {
+                                playScanSuccessFeedback();
+                                closeLiveCameraScanner();
+                                executeCheckInForTicketId(code.data.trim());
+                                return;
+                            }
+                        }
+
+                        showNotification("QR Code Non Détecté", "Aucun QR code lisible trouvé sur cette photo. Essayez de recadrer ou saisissez le code.", "warning");
+                    } else {
+                        showNotification("Moteur Indisponible", "Vérifiez votre connexion Internet puis réessayez ou saisissez le code manuellement.", "warning");
+                    }
+                } finally {
+                    resetInput();
                 }
             };
             img.src = e.target.result;

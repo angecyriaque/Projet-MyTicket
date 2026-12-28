@@ -19,7 +19,7 @@
     <!-- High-Performance Precompiled Stylesheet (0ms Main-Thread Compilation) -->
         <!-- Preload Critical CSS and JS for ultra-fast load -->
     <link rel="preload" href="assets/tailwind.css?v=3" as="style">
-    <link rel="preload" href="assets/app.js?v=24" as="script">
+    <link rel="preload" href="assets/app.js?v=25" as="script">
     <link rel="stylesheet" href="assets/tailwind.css?v=3">
     
     <!-- Lightweight UI Libraries with Defer (Non-blocking) -->
@@ -34,7 +34,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js" defer></script>
         <!-- Core Application Bundle (Fast Cached Asset) -->
-    <script src="assets/app.js?v=24" defer></script>
+    <script src="assets/app.js?v=25" defer></script>
 
 
 
@@ -2839,9 +2839,9 @@
                 <p class="text-xs text-slate-300 font-semibold">Présentez ce QR Code à l'accueil</p>
             </div>
 
-            <!-- Huge QR Code Area (Crisp 260px on visitor screen) -->
-            <div class="p-4 bg-white rounded-3xl shadow-[0_0_50px_rgba(255,255,255,0.25)] flex flex-col items-center justify-center mx-auto max-w-[280px] border-4 border-slate-100">
-                <svg id="fullscreen-ticket-qr" width="280" height="280" class="w-64 h-64 sm:w-72 sm:h-72 text-slate-950" style="shape-rendering: crispEdges; image-rendering: pixelated;">
+            <!-- Huge QR Code Area (Responsive & Unclipped for Phone-to-Phone Scanning) -->
+            <div class="p-4 sm:p-5 bg-white rounded-3xl shadow-[0_0_50px_rgba(255,255,255,0.25)] flex flex-col items-center justify-center mx-auto w-full max-w-[330px] border-4 border-slate-100">
+                <svg id="fullscreen-ticket-qr" width="280" height="280" class="w-full max-w-[260px] h-auto aspect-square text-slate-950 block" style="shape-rendering: crispEdges; image-rendering: pixelated;">
                 </svg>
                 <span id="visitor-pass-ref" class="font-mono text-sm font-black text-slate-900 pt-2 tracking-widest">#MYT-0001</span>
             </div>
