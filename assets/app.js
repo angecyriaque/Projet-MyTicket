@@ -1722,9 +1722,9 @@
     ];
 
     const TICKET_QUOTAS = {
-        'Classique': { max: 140, price: 10000, tables: 17, color: 'slate' },
+        'Classique': { max: 140, price: 10000, tables: 16, color: 'slate' },
         'Gold': { max: 60, price: 0, tables: 8, color: 'amber' },
-        'Invité': { max: 10, price: 0, tables: 1, color: 'emerald' }
+        'Invité': { max: 16, price: 0, tables: 2, color: 'emerald' }
     };
     const TOTAL_MAX_TICKETS = 210;
     const TOTAL_MAX_TABLES = 26;
@@ -6252,7 +6252,7 @@
         const omPct = Math.round((omCount / totalPayants) * 100);
         const cashPct = Math.max(0, 100 - (wavePct + omPct));
 
-        // 3. Table Calculations (26 Tables: 25 x 8 + 1 x 10)
+        // 3. Table Calculations (26 Tables of 8: 2 Invité, 8 Gold, 16 Classique)
         let fullTables = 0;
         let fillingTables = 0;
         let mostAdvancedFillingTable = null;
@@ -6263,24 +6263,23 @@
         for (let i = 1; i <= TOTAL_MAX_TABLES; i++) {
             const tribe = (typeof NIGERIA_TRIBES !== 'undefined' && NIGERIA_TRIBES[i - 1]) ? NIGERIA_TRIBES[i - 1].name : `Tribu ${i}`;
             let cat = 'Classique';
-            let seatsMax = 8;
-            if (i === 1) {
+            const seatsMax = 8;
+            if (i <= 2) {
                 cat = 'Invité';
-                seatsMax = 10;
-            } else if (i >= 2 && i <= 9) {
+            } else if (i >= 3 && i <= 10) {
                 cat = 'Gold';
-                seatsMax = 8;
             }
 
             // Count participants assigned to this table
             let tableParticipantsCount = 0;
             if (cat === 'Invité') {
-                tableParticipantsCount = Math.min(seatsMax, inviteCount);
+                const invIndex = (i - 1) * 8;
+                tableParticipantsCount = Math.max(0, Math.min(8, inviteCount - invIndex));
             } else if (cat === 'Gold') {
-                const goldIndex = (i - 2) * 8;
+                const goldIndex = (i - 3) * 8;
                 tableParticipantsCount = Math.max(0, Math.min(8, goldCount - goldIndex));
             } else {
-                const classIndex = (i - 10) * 8;
+                const classIndex = (i - 11) * 8;
                 tableParticipantsCount = Math.max(0, Math.min(8, classiqueCount - classIndex));
             }
 
@@ -7859,7 +7858,7 @@
         const pIndex = catParticipants.findIndex(item => item.id === p.id);
         const index = pIndex >= 0 ? pIndex : 0;
         
-        const seatsPerTable = cat === 'Invité' ? 10 : 8;
+        const seatsPerTable = 8;
         const tableNum = Math.floor(index / seatsPerTable) + 1;
         const seatNum = (index % seatsPerTable) + 1;
         
@@ -7867,11 +7866,11 @@
         let tribeName = "";
         
         if (cat === 'Invité') {
-            globalTableNum = 1;
-            tribeName = (NIGERIA_TRIBES[0] && NIGERIA_TRIBES[0].name) || "Hausa";
-            tableName = `Table 01 (${tribeName})`;
+            globalTableNum = tableNum; // Tables 01 à 02
+            tribeName = (NIGERIA_TRIBES[globalTableNum - 1] && NIGERIA_TRIBES[globalTableNum - 1].name) || `Tribu ${globalTableNum}`;
+            tableName = `Table ${String(globalTableNum).padStart(2, '0')} (${tribeName})`;
         } else if (cat === 'Gold') {
-            globalTableNum = 1 + tableNum; // Tables 02 à 09 (Fulani à Edo)
+            globalTableNum = 2 + tableNum; // Tables 03 à 10
             const tribe = NIGERIA_TRIBES[globalTableNum - 1] || { name: `Tribu ${globalTableNum}` };
             tribeName = tribe.name;
             tableName = `Table ${String(globalTableNum).padStart(2, '0')} (${tribeName})`;
@@ -9838,7 +9837,7 @@
         let totalOccupiedSeats = 0;
 
         filteredCats.forEach(cat => {
-            const seatsPerTable = cat === 'Invité' ? 10 : 8;
+            const seatsPerTable = 8;
             const catParticipants = (state.participants || []).filter(p => (p.categorie || 'Classique') === cat);
             const numTablesForCat = (TICKET_QUOTAS[cat] && TICKET_QUOTAS[cat].tables) || Math.max(1, Math.ceil(catParticipants.length / seatsPerTable));
 
