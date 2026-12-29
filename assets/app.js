@@ -963,24 +963,40 @@
         } catch(e){console.error(e);}
     }
 
-    // Helper to always enforce real operator names (No generic placeholders)
+    // Helper to display only real registered operator names (never invent fake names)
     function formatRealOperatorName(rawName, fallbackIdx = 0) {
-        const REAL_FINANCE_OPERATORS = [
-            "Aude-Eunice Koffi (Comité Financier)",
-            "Charlemagne Agnero (PCO Opérationnel)",
-            "Aude-Eunice Koffi (Comité Financier)",
-            "Yao Marc-Emmanuel (Coordination Stratégique)",
-            "Kouassi Ange (Comité Administratif)"
-        ];
-        if (!rawName) return REAL_FINANCE_OPERATORS[fallbackIdx % REAL_FINANCE_OPERATORS.length];
-        const s = String(rawName).trim();
-        if (s.includes("Sarah Kouadio")) {
-            return "Charlemagne Agnero (PCO Opérationnel)";
+        const genericLabels = ["Comité PCO", "Direction", "Admin", "PCO", "Visiteur / Invité"];
+        if (rawName) {
+            const s = String(rawName).trim();
+            if (s && !genericLabels.includes(s) && !s.startsWith("Responsable ")) {
+                return s;
+            }
         }
-        if (s === "Comité PCO" || s === "Direction" || s === "Admin" || s === "PCO" || s === "Visiteur / Invité" || s.startsWith("Responsable ")) {
-            return REAL_FINANCE_OPERATORS[fallbackIdx % REAL_FINANCE_OPERATORS.length];
+        // Fallback only to the currently logged-in real user if registered
+        if (state.user && !state.user.isVisitor && state.user.name) {
+            const comite = state.user.comite ? ` (${state.user.comite})` : '';
+            return `${state.user.name}${comite}`;
         }
-        return s;
+        return "Utilisateur non renseigné";
+    }
+
+    // Populate any operator/responsable <select> strictly from registered users (state.users)
+    function populateRegisteredOperatorsSelect(selectId) {
+        const select = document.getElementById(selectId);
+        if (!select) return;
+        const users = (state.users || []).filter(u => u && u.name && !u.isVisitor);
+        select.innerHTML = '';
+        if (users.length === 0) {
+            select.innerHTML = `<option value="" disabled selected>Aucun utilisateur enregistré</option>`;
+            return;
+        }
+        const activeName = (state.user && !state.user.isVisitor) ? state.user.name : '';
+        users.forEach(u => {
+            const label = u.comite ? `${u.name} — ${u.comite}` : u.name;
+            const val = u.comite ? `${u.name} (${u.comite})` : u.name;
+            const selected = (activeName && u.name === activeName) ? 'selected' : '';
+            select.innerHTML += `<option value="${val.replace(/"/g, '&quot;')}" ${selected}>${label}</option>`;
+        });
     }
 
     function saveFinanceState() {
@@ -9699,6 +9715,7 @@
 
     // DONATIONS CONTROLLER
     function openDonationModal() {
+        populateRegisteredOperatorsSelect('modal-don-responsable');
         document.getElementById('modal-donation')?.classList.remove('hidden');
     }
 
