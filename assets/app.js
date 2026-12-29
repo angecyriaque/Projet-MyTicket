@@ -6208,7 +6208,7 @@
         const omPct = Math.round((omCount / totalPayants) * 100);
         const cashPct = Math.max(0, 100 - (wavePct + omPct));
 
-        // 3. Table Calculations (28 Tables)
+        // 3. Table Calculations (26 Tables: 25 x 8 + 1 x 10)
         let fullTables = 0;
         let fillingTables = 0;
         let mostAdvancedFillingTable = null;
@@ -6216,7 +6216,7 @@
 
         const tableStatusList = [];
 
-        for (let i = 1; i <= 28; i++) {
+        for (let i = 1; i <= TOTAL_MAX_TABLES; i++) {
             const tribe = (typeof NIGERIA_TRIBES !== 'undefined' && NIGERIA_TRIBES[i - 1]) ? NIGERIA_TRIBES[i - 1].name : `Tribu ${i}`;
             let cat = 'Classique';
             let seatsMax = 8;
@@ -6315,7 +6315,7 @@
                     <div class="min-w-0 space-y-1">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 font-mono">Optimisation Tables</span>
-                            <span class="px-2 py-0.5 rounded-md text-[9px] font-black font-mono text-amber-700 bg-amber-50 border border-amber-200">${fullTables}/28 Complètes</span>
+                            <span class="px-2 py-0.5 rounded-md text-[9px] font-black font-mono text-amber-700 bg-amber-50 border border-amber-200">${fullTables}/${TOTAL_MAX_TABLES} Complètes</span>
                         </div>
                         <p class="text-xs text-slate-800 leading-snug">
                             ${tableInsightText}
@@ -6372,9 +6372,9 @@
         const elTablesFull = document.getElementById('dash-kpi-tables-full');
         if (elTablesFull) elTablesFull.innerText = fullTables;
         const elTablesFilling = document.getElementById('dash-kpi-tables-filling');
-        if (elTablesFilling) elTablesFilling.innerText = `${fillingTables} table${fillingTables > 1 ? 's' : ''} en cours • ${Math.max(0, 28 - (fullTables + fillingTables))} libres`;
+        if (elTablesFilling) elTablesFilling.innerText = `${fillingTables} table${fillingTables > 1 ? 's' : ''} en cours • ${Math.max(0, TOTAL_MAX_TABLES - (fullTables + fillingTables))} libres`;
         const elTablesBar = document.getElementById('dash-kpi-tables-bar');
-        if (elTablesBar) elTablesBar.style.width = `${Math.round((fullTables / 28) * 100)}%`;
+        if (elTablesBar) elTablesBar.style.width = `${Math.round((fullTables / TOTAL_MAX_TABLES) * 100)}%`;
 
         const elCheckCount = document.getElementById('dash-kpi-checkin-count');
         if (elCheckCount) elCheckCount.innerText = checkedInCount;
@@ -6531,7 +6531,7 @@
             `;
         }
 
-        // 8. SYNOPTIC RADAR OF THE 28 TABLES (TRIBUS)
+        // 8. SYNOPTIC RADAR OF THE 26 TABLES (TRIBUS)
         const tablesRadarContainer = document.getElementById('dash-smart-tables-radar');
         if (tablesRadarContainer) {
             tablesRadarContainer.innerHTML = '';
