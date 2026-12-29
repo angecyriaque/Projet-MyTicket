@@ -457,8 +457,16 @@
                     const list = [];
                     snap.forEach(d => list.push(d.data()));
                     if (list.length > 0) {
+                        const rolesFixed = (typeof normalizeCoordinatorRoles === 'function') ? normalizeCoordinatorRoles(list) : false;
                         state.users = list;
                         localStorage.setItem('myticket_users_v4', JSON.stringify(state.users));
+                        if (rolesFixed) {
+                            state.users.forEach(u => {
+                                if (u && (/agnero|charlemagne|cyriaque|lolo/i.test(u.name || ''))) {
+                                    try { this.db.collection("myticket_users").doc(u.id).set(u, { merge: true }); } catch(e){}
+                                }
+                            });
+                        }
                         this.refreshUserViews();
                     }
                 });
@@ -961,6 +969,25 @@
         try {
             localStorage.setItem('myticket_payment_proofs_v8', JSON.stringify(state.paymentProofs));
         } catch(e){console.error(e);}
+    }
+
+    // Normalize saved coordinator roles in localStorage / Firebase
+    function normalizeCoordinatorRoles(users) {
+        if (!Array.isArray(users)) return false;
+        let changed = false;
+        const charlemagne = users.find(u => u && /agnero|charlemagne/i.test(u.name || '') && u.comite === 'Coordination Stratégique');
+        const cyriaque = users.find(u => u && /cyriaque|lolo/i.test(u.name || '') && u.comite === 'Coordination Opérationnelle');
+        if (charlemagne) {
+            charlemagne.comite = 'Coordination Opérationnelle';
+            charlemagne.role = 'Coordination Opérationnelle';
+            changed = true;
+        }
+        if (cyriaque) {
+            cyriaque.comite = 'Coordination Stratégique';
+            cyriaque.role = 'Coordination Stratégique';
+            changed = true;
+        }
+        return changed;
     }
 
     // Helper to display only real registered operator names (never invent fake names)
@@ -7070,6 +7097,10 @@
             }
         } catch (e) {
             state.users = [...DEFAULT_SEED_USERS];
+        }
+
+        if (normalizeCoordinatorRoles(state.users)) {
+            localStorage.setItem('myticket_users_v4', JSON.stringify(state.users));
         }
 
         // S'assurer que les 11 comités officiels disposent tous d'un compte prêt à la connexion
