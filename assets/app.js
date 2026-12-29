@@ -6113,7 +6113,7 @@
 
     
     
-    let currentDailyChartFilter = 'all';
+    let currentDailyChartFilter = '7d';
 
     function switchDailyChartFilter(filterKey) {
         currentDailyChartFilter = filterKey;
