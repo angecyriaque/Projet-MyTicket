@@ -41,8 +41,8 @@
                 orangeMoney: 0
             },
             committees: [
-                { id: "strat", name: "Coordination Stratégique", resp: "Yao Marc-Emmanuel", type: "Coordination", color: "amber", lignesBudget: [] },
-                { id: "ops", name: "Coordination Opérationnelle", resp: "Charlemagne Agnero", type: "Coordination", color: "sky", lignesBudget: [] },
+                { id: "strat", name: "Coordination Stratégique", resp: "Charlemagne Agnero", type: "Coordination", color: "amber", lignesBudget: [] },
+                { id: "ops", name: "Coordination Opérationnelle", resp: "Cyriaque Lolo", type: "Coordination", color: "sky", lignesBudget: [] },
                 { id: "supervision", name: "Comité Supervision", resp: "Pasteur David N'Guessan", type: "Comité", color: "purple", lignesBudget: [] },
                 { id: "spirituel", name: "Comité Spirituel", resp: "Pasteur Jérémie Brou", type: "Comité", color: "violet", lignesBudget: [] },
                 { id: "communication", name: "Comité Communication & Mobilisation", resp: "Emmanuel Kra", type: "Comité", color: "blue", lignesBudget: [] },
@@ -1058,7 +1058,8 @@
                     }
 
                     state.finance.committees.forEach(c => {
-                        if (c.id === 'ops') c.resp = 'Charlemagne Agnero';
+                        if (c.id === 'strat') c.resp = 'Charlemagne Agnero';
+                        if (c.id === 'ops') c.resp = 'Cyriaque Lolo';
                         const savedC = parsed.committees.find(sc => sc.id === c.id);
                         if (savedC && Array.isArray(savedC.lignesBudget) && savedC.lignesBudget.length > 0) {
                             c.lignesBudget = savedC.lignesBudget;
@@ -6905,8 +6906,8 @@
     ];
 
     const DEFAULT_SEED_USERS = [
-        { id: "USR-01", name: "Yao Marc-Emmanuel", role: "Coordination Stratégique", comite: "Coordination Stratégique", contact1: "+225 07 45 89 65 32", contact2: "", password: "ADMIN", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=210&q=80", dateCreation: "2026-01-01" },
-        { id: "USR-02", name: "Charlemagne Agnero", role: "Coordination Opérationnelle", comite: "Coordination Opérationnelle", contact1: "+225 07 12 34 56 78", contact2: "", password: "ADMIN", avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=210&q=80", dateCreation: "2026-01-01" },
+        { id: "USR-01", name: "Charlemagne Agnero", role: "Coordination Stratégique", comite: "Coordination Stratégique", contact1: "+225 07 12 34 56 78", contact2: "", password: "ADMIN", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=210&q=80", dateCreation: "2026-01-01" },
+        { id: "USR-02", name: "Cyriaque Lolo", role: "Coordination Opérationnelle", comite: "Coordination Opérationnelle", contact1: "+225 07 45 89 65 32", contact2: "", password: "ADMIN", avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=210&q=80", dateCreation: "2026-01-01" },
         { id: "USR-03", name: "Pasteur David N'Guessan", role: "Comité Supervision", comite: "Comité Supervision", contact1: "+225 07 00 00 03", contact2: "", password: "ADMIN", avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=210&q=80", dateCreation: "2026-01-01" },
         { id: "USR-04", name: "Pasteur Jérémie Brou", role: "Comité Spirituel", comite: "Comité Spirituel", contact1: "+225 07 00 00 04", contact2: "", password: "ADMIN", avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=210&q=80", dateCreation: "2026-01-01" },
         { id: "USR-05", name: "Emmanuel Kra", role: "Comité Communication & Mobilisation", comite: "Comité Communication & Mobilisation", contact1: "+225 07 00 00 05", contact2: "", password: "ADMIN", avatar: "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&w=210&q=80", dateCreation: "2026-01-01" },
