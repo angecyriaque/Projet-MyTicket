@@ -747,10 +747,10 @@
                             <div id="dash-kpi-bar-gold" class="bg-amber-400 h-2.5 transition-all duration-700" style="width: 0%" title="Gold"></div>
                             <div id="dash-kpi-bar-invite" class="bg-emerald-500 h-2.5 transition-all duration-700" style="width: 0%" title="Invité"></div>
                         </div>
-                        <div class="flex justify-between text-[9px] font-mono text-slate-400 font-bold">
-                            <span id="dash-kpi-pct-classique">Clas: 0/140</span>
-                            <span id="dash-kpi-pct-gold">Gold: 0/60</span>
-                            <span id="dash-kpi-pct-invite">Inv: 0/10</span>
+                        <div class="flex justify-between text-[9px] font-mono text-slate-500 font-bold">
+                            <span class="flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-blue-600 inline-block"></span><span id="dash-kpi-pct-classique">Clas: 0/140</span></span>
+                            <span class="flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-amber-400 inline-block"></span><span id="dash-kpi-pct-gold">Gold: 0/60</span></span>
+                            <span class="flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500 inline-block"></span><span id="dash-kpi-pct-invite">Inv: 0/10</span></span>
                         </div>
                     </div>
                 </div>
@@ -784,9 +784,10 @@
                     <div>
                         <div class="flex items-baseline gap-2">
                             <h3 id="dash-kpi-tables-full" class="font-display font-black text-2xl sm:text-3xl text-emerald-600 font-mono">0</h3>
-                            <span class="text-xs font-bold text-slate-400">/ 28 tables pleines</span>
+                            <span class="text-xs font-bold text-slate-400">/ 26 tables pleines</span>
                         </div>
                         <p id="dash-kpi-tables-filling" class="text-[11px] font-bold text-amber-600 font-mono">0 table(s) en remplissage</p>
+                        <p class="text-[9px] font-mono text-slate-400 font-bold pt-0.5">25 × 8 pl. + 1 × 10 pl.</p>
                     </div>
                     <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
                         <div id="dash-kpi-tables-bar" class="bg-gradient-to-r from-amber-500 to-emerald-500 h-2.5 rounded-full transition-all duration-700" style="width: 0%"></div>
@@ -874,10 +875,10 @@
 
             </div>
 
-            <!-- 5. SECTION INFÉRIEURE : RADAR DES 28 TABLES & LIVE FEED -->
+            <!-- 5. SECTION INFÉRIEURE : RADAR DES 26 TABLES & LIVE FEED -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
                 
-                <!-- Gauche : Radar Synoptique des 28 Tables de Tribus (7 cols) -->
+                <!-- Gauche : Radar Synoptique des 26 Tables de Tribus (7 cols) -->
                 <div class="lg:col-span-7 bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/90 shadow-sm space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                         <div class="flex items-center gap-2.5">
@@ -885,8 +886,8 @@
                                 <i data-lucide="layout-grid" class="h-5 w-5"></i>
                             </div>
                             <div>
-                                <h3 class="font-display font-black text-base text-slate-900">Synoptique des 28 Tables (Tribus)</h3>
-                                <p class="text-[11px] text-slate-400">État instantané des tables • Cliquer pour gérer l'affectation</p>
+                                <h3 class="font-display font-black text-base text-slate-900">Synoptique des 26 Tables (Tribus)</h3>
+                                <p class="text-[11px] text-slate-400">25 tables de 8 + 1 table de 10 • Cliquer pour gérer l'affectation</p>
                             </div>
                         </div>
                         <div class="flex items-center gap-2 text-[10px] font-mono font-bold">
@@ -896,8 +897,8 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-4 sm:grid-cols-7 gap-2 pt-1" id="dash-smart-tables-radar">
-                        <!-- Injected 28 table chips -->
+                    <div class="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-7 gap-2 pt-1" id="dash-smart-tables-radar">
+                        <!-- Injected 26 table chips -->
                     </div>
                 </div>
 
