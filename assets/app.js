@@ -7452,6 +7452,10 @@
         triggerJubileeConfetti();
     }
 
+    function filterParticipants() {
+        renderParticipantsTable();
+    }
+
     function renderParticipantsTable() {
         const query = (document.getElementById('search-participants-input')?.value || '').toLowerCase().trim();
         const churchFilter = document.getElementById('filter-church-select')?.value || '';
@@ -7461,14 +7465,14 @@
         
         const filtered = (state.participants || []).filter(p => {
             const matchesQuery = !query || 
-                p.nom.toLowerCase().includes(query) || 
-                p.prenom.toLowerCase().includes(query) || 
-                p.id.toLowerCase().includes(query) || 
-                p.eglise.toLowerCase().includes(query) ||
+                (p.nom || '').toLowerCase().includes(query) || 
+                (p.prenom || '').toLowerCase().includes(query) || 
+                (p.id || '').toLowerCase().includes(query) || 
+                (p.eglise || '').toLowerCase().includes(query) ||
                 (p.categorie || '').toLowerCase().includes(query) ||
                 (p.preuveReglement || '').toLowerCase().includes(query) ||
                 (p.contact1 || '').includes(query);
-            const matchesChurch = !churchFilter || p.eglise.trim() === churchFilter;
+            const matchesChurch = !churchFilter || (p.eglise || '').trim() === churchFilter;
             return matchesQuery && matchesChurch;
         });
 

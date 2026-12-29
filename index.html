@@ -1556,7 +1556,7 @@
             <div class="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row gap-4 justify-between items-center">
                 <div class="relative w-full sm:w-80">
                     <i data-lucide="search" class="h-4 w-4 text-slate-400 absolute left-3.5 top-3.5"></i>
-                    <input type="text" id="search-participants-input" onkeyup="filterParticipants()" placeholder="Rechercher par nom, contact, catégorie..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-brand-orange">
+                    <input type="search" id="search-participants-input" autocomplete="off" value="" oninput="filterParticipants()" onkeyup="filterParticipants()" placeholder="Rechercher par nom, contact, catégorie..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-brand-orange">
                 </div>
                 <div class="flex items-center gap-3 w-full sm:w-auto">
                     <select id="filter-church-select" onchange="filterParticipants()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium bg-white focus:outline-none focus:border-brand-orange w-full sm:w-auto">
