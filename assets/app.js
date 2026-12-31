@@ -1751,10 +1751,9 @@
         }
 
         // 2. Update 4 Compact Micro-Badges in Billetterie
-        const remClassique = Math.max(0, 140 - (counts['Classique'] || 0));
-        const remGold = Math.max(0, 60 - (counts['Gold'] || 0));
-        
-        const remInvite = Math.max(0, 10 - (counts['Invité'] || 0));
+        const remClassique = Math.max(0, TICKET_QUOTAS['Classique'].max - (counts['Classique'] || 0));
+        const remGold = Math.max(0, TICKET_QUOTAS['Gold'].max - (counts['Gold'] || 0));
+        const remInvite = Math.max(0, TICKET_QUOTAS['Invité'].max - (counts['Invité'] || 0));
 
         const cardClas = document.getElementById('avail-count-classique');
         if (cardClas) cardClas.innerText = remClassique;
@@ -6265,7 +6264,7 @@
         });
 
         const checkinRate = totalTickets > 0 ? Math.round((checkedInCount / totalTickets) * 100) : 0;
-        const quotaPct = Math.min(100, Math.round((totalTickets / 210) * 100));
+        const quotaPct = Math.min(100, Math.round((totalTickets / TOTAL_MAX_TICKETS) * 100));
         const remainingTickets = Math.max(0, 210 - totalTickets);
 
         // Finance calculations
@@ -6399,7 +6398,7 @@
                             <span class="px-2 py-0.5 rounded-md text-[9px] font-black font-mono border ${velocityColor}">${velocityBadge}</span>
                         </div>
                         <p class="text-xs text-slate-800 leading-snug">
-                            <strong>${totalTickets} / 210 festivaliers</strong> inscrits (${quotaPct}%). Plus que <strong>${remainingTickets} places</strong> avant guichet fermé.
+                            <strong>${totalTickets} / ${TOTAL_MAX_TICKETS} festivaliers</strong> inscrits (${quotaPct}%). Plus que <strong>${remainingTickets} places</strong> avant guichet fermé.
                         </p>
                     </div>
                 </div>
@@ -6446,18 +6445,18 @@
         if (elRemaining) elRemaining.innerText = remainingTickets > 0 ? `${remainingTickets} place${remainingTickets > 1 ? 's' : ''} disponible${remainingTickets > 1 ? 's' : ''}` : 'Guichet fermé • 100% complet';
 
         const elBarClas = document.getElementById('dash-kpi-bar-classique');
-        if (elBarClas) elBarClas.style.width = `${(classiqueCount / 210) * 100}%`;
+        if (elBarClas) elBarClas.style.width = `${(classiqueCount / TOTAL_MAX_TICKETS) * 100}%`;
         const elBarGold = document.getElementById('dash-kpi-bar-gold');
-        if (elBarGold) elBarGold.style.width = `${(goldCount / 210) * 100}%`;
+        if (elBarGold) elBarGold.style.width = `${(goldCount / TOTAL_MAX_TICKETS) * 100}%`;
         const elBarInv = document.getElementById('dash-kpi-bar-invite');
-        if (elBarInv) elBarInv.style.width = `${(inviteCount / 210) * 100}%`;
+        if (elBarInv) elBarInv.style.width = `${(inviteCount / TOTAL_MAX_TICKETS) * 100}%`;
 
         const elPctClas = document.getElementById('dash-kpi-pct-classique');
-        if (elPctClas) elPctClas.innerText = `Clas: ${classiqueCount}/140`;
+        if (elPctClas) elPctClas.innerText = `Clas: ${classiqueCount}/${TICKET_QUOTAS['Classique'].max}`;
         const elPctGold = document.getElementById('dash-kpi-pct-gold');
-        if (elPctGold) elPctGold.innerText = `Gold: ${goldCount}/60`;
+        if (elPctGold) elPctGold.innerText = `Gold: ${goldCount}/${TICKET_QUOTAS['Gold'].max}`;
         const elPctInv = document.getElementById('dash-kpi-pct-invite');
-        if (elPctInv) elPctInv.innerText = `Inv: ${inviteCount}/10`;
+        if (elPctInv) elPctInv.innerText = `Inv: ${inviteCount}/${TICKET_QUOTAS['Invité'].max}`;
 
         const elRev = document.getElementById('dash-kpi-total-revenue');
         if (elRev) elRev.innerText = `${totalIncomes.toLocaleString('fr-FR')} FCFA`;
