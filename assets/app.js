@@ -1722,8 +1722,8 @@
     ];
 
     const TICKET_QUOTAS = {
-        'Classique': { max: 120, price: 10000, tables: 15, color: 'slate' },
-        'Gold': { max: 64, price: 0, tables: 8, color: 'amber' },
+        'Classique': { max: 96, price: 10000, tables: 12, color: 'slate' },
+        'Gold': { max: 88, price: 0, tables: 11, color: 'amber' },
         'Invité': { max: 16, price: 0, tables: 2, color: 'emerald' }
     };
     const TOTAL_MAX_TICKETS = 200;
@@ -6305,7 +6305,7 @@
         const omPct = Math.round((omCount / totalPayants) * 100);
         const cashPct = Math.max(0, 100 - (wavePct + omPct));
 
-        // 3. Table Calculations (26 Tables of 8: 2 Invité, 8 Gold, 16 Classique)
+        // 3. Table Calculations (25 Tables of 8: 2 Invité, 11 Gold, 12 Classique)
         let fullTables = 0;
         let fillingTables = 0;
         let mostAdvancedFillingTable = null;
@@ -6319,7 +6319,7 @@
             const seatsMax = 8;
             if (i <= 2) {
                 cat = 'Invité';
-            } else if (i >= 3 && i <= 10) {
+            } else if (i >= 3 && i <= 13) {
                 cat = 'Gold';
             }
 
@@ -6332,7 +6332,7 @@
                 const goldIndex = (i - 3) * 8;
                 tableParticipantsCount = Math.max(0, Math.min(8, goldCount - goldIndex));
             } else {
-                const classIndex = (i - 11) * 8;
+                const classIndex = (i - 14) * 8;
                 tableParticipantsCount = Math.max(0, Math.min(8, classiqueCount - classIndex));
             }
 
