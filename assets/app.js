@@ -5802,6 +5802,11 @@
             if (refEl) refEl.innerText = `#${dec.id}`;
             if (motifEl) motifEl.innerText = dec.motif;
             if (montantEl) montantEl.innerText = `${Number(dec.montant).toLocaleString('fr-FR')} FCFA`;
+            const montantInputEl = document.getElementById('pco-modal-montant-input');
+            if (montantInputEl) {
+                montantInputEl.value = Number(dec.montant) || 0;
+                montantInputEl.max = Number(dec.montant) || '';
+            }
             if (modeEl) modeEl.innerText = dec.mode || 'Espèces';
             if (caisseEl) caisseEl.innerText = `${state.finance.balance.toLocaleString('fr-FR')} FCFA`;
 
@@ -5874,6 +5879,27 @@
 
         const approverName = approverText;
         const dec = targetPendingPCOApproval;
+        const requestedAmount = Number(dec.montant) || 0;
+        const montantInputEl = document.getElementById('pco-modal-montant-input');
+        const approvedAmount = montantInputEl ? (Number(montantInputEl.value) || 0) : requestedAmount;
+
+        if (approvedAmount <= 0) {
+            showNotification("Montant invalide", "Veuillez saisir un montant à décaisser supérieur à 0 FCFA.", "warning");
+            if (montantInputEl) montantInputEl.focus();
+            return;
+        }
+        if (approvedAmount > requestedAmount) {
+            showNotification("Montant supérieur à la demande", `Le montant saisi (${approvedAmount.toLocaleString('fr-FR')} FCFA) dépasse le montant demandé (${requestedAmount.toLocaleString('fr-FR')} FCFA).`, "warning");
+            if (montantInputEl) montantInputEl.focus();
+            return;
+        }
+
+        const isPartialApproval = approvedAmount < requestedAmount;
+        dec.montant = approvedAmount;
+        dec.estAvance = dec.estAvance || isPartialApproval;
+        if (isPartialApproval && !String(dec.motif || '').includes('(Avance')) {
+            dec.motif = `${dec.motif} (Avance / Tranche)`;
+        }
         dec.statut = "Effectué";
         dec.approbateur = approverName;
         dec.validePar = approverName;
