@@ -9949,16 +9949,18 @@
                     catBadgeBg = 'bg-amber-100 text-amber-950 border-amber-400 font-black'; 
                     activeSeatBg = 'bg-gradient-to-tr from-amber-500 to-yellow-400 text-slate-950 font-black shadow-xs';
                     catBorder = 'border-amber-300/80';
-                    const globalTableNumGold = 1 + tableNum;
+                    const globalTableNumGold = 2 + tableNum; // Tables 03 à 13 (11 tables)
                     const tribeGold = (NIGERIA_TRIBES[globalTableNumGold - 1] && NIGERIA_TRIBES[globalTableNumGold - 1].name) || `Tribu ${globalTableNumGold}`;
                     fullCatName = `Table ${String(globalTableNumGold).padStart(2, '0')} (${tribeGold})`;
                 } else if (cat === 'Invité') { 
                     catBadgeBg = 'bg-emerald-100 text-emerald-950 border-emerald-400 font-bold'; 
                     activeSeatBg = 'bg-gradient-to-tr from-emerald-600 to-teal-500 text-white font-bold shadow-xs';
                     catBorder = 'border-emerald-300/80';
-                    fullCatName = `Table 01 (${(NIGERIA_TRIBES[0] && NIGERIA_TRIBES[0].name) || 'Hausa'})`;
+                    const globalTableNumInv = tableNum; // Tables 01 à 02 (2 tables)
+                    const tribeInv = (NIGERIA_TRIBES[globalTableNumInv - 1] && NIGERIA_TRIBES[globalTableNumInv - 1].name) || `Tribu ${globalTableNumInv}`;
+                    fullCatName = `Table ${String(globalTableNumInv).padStart(2, '0')} (${tribeInv})`;
                 } else {
-                    const globalTableNum = (cat === 'Invité' ? 1 : (cat === 'Gold' ? 1 + tableNum : 9 + tableNum));
+                    const globalTableNum = 13 + tableNum; // Tables 14 à 25 (12 tables)
                     const tribeName = (NIGERIA_TRIBES[globalTableNum - 1] && NIGERIA_TRIBES[globalTableNum - 1].name) || `Tribu ${globalTableNum}`;
                     fullCatName = `Table ${String(globalTableNum).padStart(2, '0')} (${tribeName})`;
                 }
