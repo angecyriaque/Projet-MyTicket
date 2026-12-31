@@ -51,7 +51,7 @@
                 { id: "logistique", name: "Comité Logistique", resp: "Franck Gnagne", type: "Comité", color: "cyan", lignesBudget: [] },
                 { id: "financier", name: "Comité Financier", resp: "Aude-Eunice Koffi", type: "Comité", color: "emerald", lignesBudget: [] },
                 { id: "restauration", name: "Comité Restauration", resp: "Marie-Laure Koffi", type: "Comité", color: "amber", lignesBudget: [] },
-                { id: "accueil", name: "Comité Accueil & Sécurité", resp: "Capitaine Alain Bamba", type: "Comité", color: "red", lignesBudget: [] }
+                { id: "accueil", name: "Comité Accueil & Sécurité", resp: "Darell Coulibaly", type: "Comité", color: "red", lignesBudget: [] }
             ],
             decaissements: [],
             dons: []
@@ -985,6 +985,11 @@
         if (cyriaque) {
             cyriaque.comite = 'Coordination Stratégique';
             cyriaque.role = 'Coordination Stratégique';
+            changed = true;
+        }
+        const alain = users.find(u => u && /capitaine\s+alain/i.test(u.name || ''));
+        if (alain) {
+            alain.name = 'Darell Coulibaly';
             changed = true;
         }
         return changed;
@@ -7040,7 +7045,7 @@
         { id: "USR-08", name: "Franck Gnagne", role: "Comité Logistique", comite: "Comité Logistique", contact1: "+225 07 00 00 08", contact2: "", password: "ADMIN", avatar: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=210&q=80", dateCreation: "2026-01-01" },
         { id: "USR-09", name: "Aude-Eunice Koffi", role: "Comité Financier", comite: "Comité Financier", contact1: "+225 01 23 45 67 89", contact2: "", password: "ADMIN", avatar: "https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=210&q=80", dateCreation: "2026-01-01" },
         { id: "USR-10", name: "Marie-Laure Koffi", role: "Comité Restauration", comite: "Comité Restauration", contact1: "+225 07 00 00 10", contact2: "", password: "ADMIN", avatar: "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=210&q=80", dateCreation: "2026-01-01" },
-        { id: "USR-11", name: "Capitaine Alain Bamba", role: "Comité Accueil & Sécurité", comite: "Comité Accueil & Sécurité", contact1: "+225 07 00 00 11", contact2: "", password: "ADMIN", avatar: "https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?auto=format&fit=crop&w=210&q=80", dateCreation: "2026-01-01" }
+        { id: "USR-11", name: "Darell Coulibaly", role: "Comité Accueil & Sécurité", comite: "Comité Accueil & Sécurité", contact1: "+225 07 00 00 11", contact2: "", password: "ADMIN", avatar: "https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?auto=format&fit=crop&w=210&q=80", dateCreation: "2026-01-01" }
     ];
 
         // ==========================================
