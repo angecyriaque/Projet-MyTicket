@@ -4537,7 +4537,29 @@
             return nextVerse;
         }
 
-        console.warn(`[VERSETS] Pool de versets épuisé (${usedVerses.size}/${availablePool.length}). En attente de nouvelles créas.`);
+        // Si tous les versets ont déjà été attribués au moins une fois, réutiliser le moins utilisé
+        if (availablePool.length > 0) {
+            const usageCounts = {};
+            availablePool.forEach(v => { usageCounts[v] = 0; });
+            (state.participants || []).forEach(p => {
+                if (p && p.id !== participant.id && p.assignedVerse && usageCounts[p.assignedVerse] !== undefined) {
+                    usageCounts[p.assignedVerse]++;
+                }
+            });
+            let recycledVerse = availablePool[0];
+            let minCount = usageCounts[recycledVerse];
+            availablePool.forEach(v => {
+                if (usageCounts[v] < minCount) {
+                    minCount = usageCounts[v];
+                    recycledVerse = v;
+                }
+            });
+            participant.assignedVerse = recycledVerse;
+            console.log(`[VERSETS] Pool complet — verset réutilisé '${recycledVerse}' (utilisé ${minCount}x) pour ${participant.nom} ${participant.prenom} (#${participant.id})`);
+            return recycledVerse;
+        }
+
+        console.warn(`[VERSETS] Aucun verset disponible dans le pool.`);
         return null;
     }
 
