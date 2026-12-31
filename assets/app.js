@@ -9937,11 +9937,16 @@
         filteredCats.forEach(cat => {
             const seatsPerTable = 8;
             const catParticipants = (state.participants || []).filter(p => (p.categorie || 'Classique') === cat);
+            const isGoldCat = (cat === 'Gold');
+            const redemptorisGuests = isGoldCat ? catParticipants.filter(p => (p.nom || '').trim().toLowerCase() === 'redemptoris') : [];
+            const regularGoldGuests = isGoldCat ? catParticipants.filter(p => (p.nom || '').trim().toLowerCase() !== 'redemptoris') : catParticipants;
             const numTablesForCat = (TICKET_QUOTAS[cat] && TICKET_QUOTAS[cat].tables) || Math.max(1, Math.ceil(catParticipants.length / seatsPerTable));
 
             for (let tableNum = 1; tableNum <= numTablesForCat; tableNum++) {
                 const startIdx = (tableNum - 1) * seatsPerTable;
-                const tableGuests = catParticipants.slice(startIdx, startIdx + seatsPerTable);
+                const tableGuests = (isGoldCat && tableNum === numTablesForCat && redemptorisGuests.length > 0)
+                    ? redemptorisGuests.slice(0, seatsPerTable)
+                    : regularGoldGuests.slice(startIdx, startIdx + seatsPerTable);
                 const occupiedCount = tableGuests.length;
                 const checkedInCount = tableGuests.filter(g => g.checkedIn).length;
                 const isFull = (occupiedCount === seatsPerTable && occupiedCount > 0);
