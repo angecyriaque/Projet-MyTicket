@@ -1722,11 +1722,11 @@
     ];
 
     const TICKET_QUOTAS = {
-        'Classique': { max: 134, price: 10000, tables: 16, color: 'slate' },
-        'Gold': { max: 60, price: 0, tables: 8, color: 'amber' },
+        'Classique': { max: 128, price: 10000, tables: 16, color: 'slate' },
+        'Gold': { max: 64, price: 0, tables: 8, color: 'amber' },
         'Invité': { max: 16, price: 0, tables: 2, color: 'emerald' }
     };
-    const TOTAL_MAX_TICKETS = 210;
+    const TOTAL_MAX_TICKETS = 208;
     const TOTAL_MAX_TABLES = 26;
 
     function getCategoryCounts() {
