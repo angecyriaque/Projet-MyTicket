@@ -1910,20 +1910,42 @@
         return { nom: nom, prenom: prenom };
     }
 
+    function normalizeDonorKey(fullName) {
+        if (!fullName) return '';
+        return String(fullName)
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9\s]/g, ' ')
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean)
+            .sort()
+            .join(' ');
+    }
+
     function getEligibleGoldDonors() {
         const dons = (state.finance && Array.isArray(state.finance.dons)) ? state.finance.dons : [];
         const usedDonors = new Set();
+        const usedNormalized = new Set();
         
-        // Identifier les donateurs ayant déjà reçu un billet Pass Gold
+        // Identifier les donateurs ayant déjà reçu un billet (exact ou même ensemble de noms/prénoms dans n'importe quel ordre)
         (state.participants || []).forEach(p => {
             if (p) {
                 if (p.donateurOrigine) {
-                    usedDonors.add(p.donateurOrigine.trim().toLowerCase());
+                    const orig = p.donateurOrigine.trim().toLowerCase();
+                    usedDonors.add(orig);
+                    const nOrig = normalizeDonorKey(orig);
+                    if (nOrig) usedNormalized.add(nOrig);
                 }
-                if (p.categorie === 'Gold') {
-                    const combined = `${p.nom || ''} ${p.prenom || ''}`.trim().toLowerCase();
-                    if (combined) usedDonors.add(combined);
-                    if (p.nom) usedDonors.add(p.nom.trim().toLowerCase());
+                const combined = `${p.nom || ''} ${p.prenom || ''}`.trim().toLowerCase();
+                if (combined) {
+                    usedDonors.add(combined);
+                    const nComb = normalizeDonorKey(combined);
+                    if (nComb) usedNormalized.add(nComb);
+                }
+                if (p.categorie === 'Gold' && p.nom) {
+                    usedDonors.add(p.nom.trim().toLowerCase());
                 }
             }
         });
@@ -1935,13 +1957,14 @@
             const dName = (d.donateur || '').trim();
             if (!dName) return;
             const key = dName.toLowerCase();
-            if (seenInDons.has(key)) return;
-            seenInDons.add(key);
+            const normKey = normalizeDonorKey(dName);
+            if (seenInDons.has(normKey || key)) return;
+            seenInDons.add(normKey || key);
 
             const { nom, prenom } = splitDonorName(dName);
             const combined = `${nom} ${prenom}`.trim().toLowerCase();
 
-            if (!usedDonors.has(key) && !usedDonors.has(combined)) {
+            if (!usedDonors.has(key) && !usedDonors.has(combined) && !(normKey && usedNormalized.has(normKey))) {
                 eligible.push({
                     donateur: dName,
                     montant: d.montant,
