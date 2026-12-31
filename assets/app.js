@@ -1724,14 +1724,13 @@
     const TICKET_QUOTAS = {
         'Classique': { max: 96, price: 10000, tables: 12, color: 'slate' },
         'Gold': { max: 88, price: 0, tables: 11, color: 'amber' },
-        'Donateur Spécial': { max: 24, price: 5000, tables: 3, color: 'purple' },
         'Invité': { max: 16, price: 0, tables: 2, color: 'emerald' }
     };
     const TOTAL_MAX_TICKETS = 200;
     const TOTAL_MAX_TABLES = 25;
 
     function getCategoryCounts() {
-        const counts = { 'Classique': 0, 'Gold': 0, 'Donateur Spécial': 0, 'Invité': 0 };
+        const counts = { 'Classique': 0, 'Gold': 0, 'Invité': 0 };
         (state.participants || []).forEach(p => {
             const cat = p.categorie || 'Classique';
             if (counts[cat] !== undefined) counts[cat]++;
@@ -1754,7 +1753,6 @@
         // 2. Update 4 Compact Micro-Badges in Billetterie
         const remClassique = Math.max(0, TICKET_QUOTAS['Classique'].max - (counts['Classique'] || 0));
         const remGold = Math.max(0, TICKET_QUOTAS['Gold'].max - (counts['Gold'] || 0));
-        const remSpecial = Math.max(0, TICKET_QUOTAS['Donateur Spécial'].max - (counts['Donateur Spécial'] || 0));
         const remInvite = Math.max(0, TICKET_QUOTAS['Invité'].max - (counts['Invité'] || 0));
 
         const cardClas = document.getElementById('avail-count-classique');
@@ -1783,9 +1781,6 @@
                 ${isNonVisitor ? `
                 <option value="Gold" data-price="0" ${currentSelected === 'Gold' ? 'selected' : ''} ${remGold <= 0 ? 'disabled' : ''}>
                     Pass Gold ${remGold > 0 ? `(${remGold} places restantes)` : '⛔ QUOTA ATTEINT (0 place)'}
-                </option>
-                <option value="Donateur Spécial" data-price="5000" ${currentSelected === 'Donateur Spécial' ? 'selected' : ''} ${remSpecial <= 0 ? 'disabled' : ''}>
-                    Pass Donateur Spécial 5 000 F ${remSpecial > 0 ? `(${remSpecial} places restantes)` : '⛔ QUOTA ATTEINT (0 place)'}
                 </option>
                 <option value="Invité" data-price="0" ${currentSelected === 'Invité' ? 'selected' : ''} ${remInvite <= 0 ? 'disabled' : ''}>
                     Pass Invité ${remInvite > 0 ? `(${remInvite} places restantes)` : '⛔ QUOTA ATTEINT (0 place)'}
