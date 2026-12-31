@@ -5424,19 +5424,36 @@
         initializeLucideIcons();
     }
 
+    function getBudgetLineDisbursementStats(line) {
+        const lineTotal = Number(line.montant) || ((Number(line.quantite) || 1) * (Number(line.prixUnitaire) || 0));
+        const disbs = (state.finance && Array.isArray(state.finance.decaissements)) ? state.finance.decaissements : [];
+        let disbursedPaid = 0;
+        let disbursedPending = 0;
+        disbs.forEach(d => {
+            if (d && d.ligneId === line.id) {
+                const amt = Number(d.montant) || 0;
+                if (d.statut === 'Effectué' || d.statut === 'Payé / Exécuté') disbursedPaid += amt;
+                else if (d.statut === 'Soumis') disbursedPending += amt;
+            }
+        });
+        const remainingToRequest = Math.max(0, lineTotal - disbursedPaid - disbursedPending);
+        const remainingToPay = Math.max(0, lineTotal - disbursedPaid);
+        return { lineTotal, disbursedPaid, disbursedPending, remainingToRequest, remainingToPay };
+    }
+
     function calculateCommitteeTotals(committee) {
         let totalBudget = 0;
         let totalSpent = 0;
 
         if (Array.isArray(committee.lignesBudget)) {
             committee.lignesBudget.forEach(line => {
-                const qte = line.quantite || 1;
-                const pu = line.prixUnitaire || line.montant || 0;
-                const lineTotal = line.montant || (qte * pu);
-                totalBudget += lineTotal;
+                const stats = getBudgetLineDisbursementStats(line);
+                totalBudget += stats.lineTotal;
 
                 if (line.statut === 'Effectué' || line.statut === 'Payé / Exécuté') {
-                    totalSpent += lineTotal;
+                    totalSpent += stats.lineTotal;
+                } else if (stats.disbursedPaid > 0) {
+                    totalSpent += stats.disbursedPaid;
                 }
             });
         } else {
@@ -5865,7 +5882,18 @@
         state.finance.committees.forEach(c => {
             if (c.lignesBudget) {
                 const line = c.lignesBudget.find(l => l.id === dec.ligneId);
-                if (line) line.statut = "Effectué";
+                if (line) {
+                    const stats = getBudgetLineDisbursementStats(line);
+                    if (stats.disbursedPaid >= stats.lineTotal && stats.lineTotal > 0) {
+                        line.statut = "Effectué";
+                    } else if (stats.disbursedPaid > 0) {
+                        line.statut = "Partiel";
+                    } else if (stats.disbursedPending > 0) {
+                        line.statut = "Soumis";
+                    } else {
+                        line.statut = "Prévu";
+                    }
+                }
             }
         });
 
@@ -10160,13 +10188,20 @@
         if (select) {
             select.innerHTML = '<option value="">-- Sélectionner une ligne budgétaire enregistrée --</option>';
 
-            const pendingLines = (committee.lignesBudget || []).filter(l => (l.statut || 'Prévu') === 'Prévu');
+            const pendingLines = (committee.lignesBudget || []).filter(l => {
+                const stats = getBudgetLineDisbursementStats(l);
+                return stats.remainingToRequest > 0;
+            });
             if (pendingLines.length === 0) {
-                select.innerHTML = '<option value="">Aucune dépense en attente (toutes déjà soumises ou payées)</option>';
+                select.innerHTML = '<option value="">Aucune dépense restante à décaisser (toutes soldées ou en attente de validation)</option>';
             } else {
                 pendingLines.forEach(l => {
-                    const total = l.montant || ((l.quantite || 1) * (l.prixUnitaire || 0));
-                    select.innerHTML += `<option value="${l.id}" data-libelle="${l.libelle}" data-montant="${total}">[${l.id}] ${l.libelle} — ${Number(total).toLocaleString('fr-FR')} FCFA</option>`;
+                    const stats = getBudgetLineDisbursementStats(l);
+                    const isPartial = (stats.disbursedPaid > 0 || stats.disbursedPending > 0);
+                    const labelSuffix = isPartial
+                        ? ` — Reste : ${stats.remainingToRequest.toLocaleString('fr-FR')} F / ${stats.lineTotal.toLocaleString('fr-FR')} F (Déjà décaissé : ${stats.disbursedPaid.toLocaleString('fr-FR')} F)`
+                        : ` — ${stats.lineTotal.toLocaleString('fr-FR')} FCFA`;
+                    select.innerHTML += `<option value="${l.id}" data-libelle="${l.libelle}" data-montant="${stats.remainingToRequest}" data-total="${stats.lineTotal}">[${l.id}] ${l.libelle}${labelSuffix}</option>`;
                 });
             }
         }
@@ -10211,12 +10246,28 @@
         if (!line) return;
 
         const montantInput = document.getElementById('modal-dec-montant');
-        const montant = Number(montantInput ? montantInput.value : line.montant) || line.montant;
+        const stats = getBudgetLineDisbursementStats(line);
+        const montant = Number(montantInput ? montantInput.value : stats.remainingToRequest) || 0;
+        if (montant <= 0) {
+            showNotification("Montant invalide", "Veuillez saisir un montant de décaissement supérieur à 0 FCFA.", "warning");
+            return;
+        }
+        if (montant > stats.remainingToRequest) {
+            showNotification("Montant supérieur au solde", `Le reste disponible à décaisser pour cette ligne est de ${stats.remainingToRequest.toLocaleString('fr-FR')} FCFA.`, "warning");
+            return;
+        }
         const modeSelect = document.getElementById('modal-dec-mode');
         const mode = modeSelect ? modeSelect.value : 'Espèces';
 
-        // Change line status to 'Soumis'
-        line.statut = "Soumis";
+        const isAdvance = (stats.disbursedPaid + stats.disbursedPending + montant) < stats.lineTotal;
+        const remainingAfter = Math.max(0, stats.remainingToRequest - montant);
+
+        // Update line status accurately for full or partial/advance disbursement
+        if (isAdvance || stats.disbursedPaid > 0) {
+            line.statut = "Partiel";
+        } else {
+            line.statut = "Soumis";
+        }
 
         const newDisb = {
             id: `DEC-${Math.floor(100 + Math.random() * 900)}`,
@@ -10224,8 +10275,10 @@
             comiteId: committee.id,
             comite: committee.name,
             ligneId: line.id,
-            motif: line.libelle,
+            motif: isAdvance ? `${line.libelle} (Avance / Tranche)` : (stats.disbursedPaid > 0 ? `${line.libelle} (Solde)` : line.libelle),
             montant: montant,
+            montantTotalLigne: stats.lineTotal,
+            estAvance: isAdvance,
             mode: mode,
             statut: "Soumis",
             demandePar: state.user.name,
@@ -10240,7 +10293,8 @@
         openCommitteeExpensesDetails(committee.id);
         renderFinanceDashboard();
         renderFinanceConsolidation();
-        showNotification("Demande Soumise !", `Demande de ${montant.toLocaleString('fr-FR')} FCFA pour "${line.libelle}" transmise.`, "success");
+        const typeMsg = isAdvance ? `Avance de ${montant.toLocaleString('fr-FR')} FCFA soumise (reste ${remainingAfter.toLocaleString('fr-FR')} FCFA sur ${stats.lineTotal.toLocaleString('fr-FR')} FCFA).` : `Demande de ${montant.toLocaleString('fr-FR')} FCFA pour "${line.libelle}" transmise.`;
+        showNotification("Demande Soumise !", typeMsg, "success");
     }
 
 
