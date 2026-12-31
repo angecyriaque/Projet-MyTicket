@@ -1722,7 +1722,7 @@
     ];
 
     const TICKET_QUOTAS = {
-        'Classique': { max: 140, price: 10000, tables: 16, color: 'slate' },
+        'Classique': { max: 134, price: 10000, tables: 16, color: 'slate' },
         'Gold': { max: 60, price: 0, tables: 8, color: 'amber' },
         'Invité': { max: 16, price: 0, tables: 2, color: 'emerald' }
     };
